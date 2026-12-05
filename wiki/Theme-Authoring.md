@@ -4,13 +4,13 @@
 
 A **theme** in `hexo-blog-encrypt` is the HTML wrapper that surrounds an
 encrypted post. The plugin auto-discovers themes by reading `lib/hbe.<name>.html`
-at filter time, so adding a 9th (or 99th) theme is **a single-file drop** — no
+at filter time, so adding a theme is **a single-file drop** — no
 edits to `index.js` or any browser-side source required.
 
 This contract is enforced by `tests/docs.test.js`.
 
-The 8 themes that ship today are: `default`, `blink`, `flip`, `shrink`,
-`surge`, `up`, `wave`, `xray`.
+The 11 themes that ship today are: `default`, `blink`, `flip`, `shrink`,
+`surge`, `up`, `wave`, `xray`, `minimal`, `card`, `terminal`.
 
 ## Adding a theme
 
@@ -21,7 +21,7 @@ The 8 themes that ship today are: `default`, `blink`, `flip`, `shrink`,
      `hbe-container`, carrying the seven `data-*` attributes listed below.
      The bundle initializes **every** `[data-hbe-format]` / `.hbe-container`
      on the page once, so index pages may show several encrypted posts.
-   - A form `<form id="hbeForm" class="hbe-form">` containing:
+   - A form `<form id="hbeForm" class="hbe hbe-form">` containing:
      - A password input `<input id="hbePass" class="hbe-input-field" type="password">`
        and a `<label for="hbePass">`. Lookups are scoped to the wrapper; when
        several posts share a page the bundle renames duplicate input ids and
@@ -29,15 +29,14 @@ The 8 themes that ship today are: `default`, `blink`, `flip`, `shrink`,
        `.hbe-input` element: the bundle toggles `hbe-input--filled` on it
        while the field has a value (style the filled state with that class).
      - A submit button with class `hbe-button`.
-     - An empty alert region: `<div role="alert" aria-live="polite">…</div>`.
+     - An empty alert region: `<div class="hbe hbe-error" role="alert"></div>`.
      - **No inline event handlers** (`onsubmit`, `onclick`, …). The bundle
        attaches a `submit` listener that calls `preventDefault()`. Inline
        handlers are blocked by a strict Content-Security-Policy
        (`script-src` / `script-src-attr` without `'unsafe-inline'`), and the
        e2e CSP test fails on them.
    - A `<script id="hbeData" type="hbeData">{{hbeEncryptedData}}</script>`
-     element whose body is the AES-256-GCM ciphertext (with the 16-byte auth
-     tag appended) as hex.
+     element containing the complete hex envelope, not just its ciphertext.
 2. Run `npm run test`. The auto-discovery + e2e harness picks up the new file
    and runs the encrypt/decrypt round-trip against it (per-theme matrix in
    `tests/e2e/decryption.spec.js` + `tests/e2e/theme-contract.spec.js`).
@@ -53,36 +52,40 @@ are string-substituted by `src/server/template.js` for each encrypted post:
 
 | Placeholder                | Field          | Render mode       | Meaning                                                                        |
 | -------------------------- | -------------- | ----------------- | ------------------------------------------------------------------------------ |
-| `{{hbeFormat}}`            | `format`       | attr-escaped      | Wire-format version. Always `"4"` under v4. Used by the bundle to fail-fast on stale decryptors. |
-| `{{hbeWrongPassMessage}}`  | `wpm`          | attr-escaped      | Inline error text for any decrypt failure (wrong password OR tampered ciphertext — GCM unifies both). |
-| `{{hbeWrongHashMessage}}`  | `whm`          | attr-escaped      | Deprecated under v4 (alias of `wpm`). Kept for forward-compat introspection. |
-| `{{hbeKdfIterations}}`     | `kdfIterations`| attr-escaped      | PBKDF2 iteration count used to derive the AES key. Default 250000; configurable per-post. |
-| `{{hbeAutoSave}}`          | `autoSave`     | attr-escaped      | `"true"` if the derived AES key should be persisted to `localStorage` so a subsequent reload auto-decrypts. Default `"false"`. |
-| `{{hbeMessage}}`           | `message`      | attr-escaped      | Prompt label; safe in text and in attributes such as `data-content="…"`.       |
+| `{{hbeFormat}}`            | `format`       | attr-escaped      | Writer emits `"5"`; reader also accepts `"4"`. |
+| `{{hbeWrongPassMessage}}`  | `wpm`          | attr-escaped      | Inline error text for any decrypt failure (including commitment mismatch or GCM authentication failure). |
+| `{{hbeWrongHashMessage}}`  | `whm`          | attr-escaped      | Legacy alias, defaults to `wpm`; retained for template compatibility. |
+| `{{hbeKdfIterations}}`     | `kdfIterations`| attr-escaped      | scrypt `N` or PBKDF2 iterations, in decimal. Must agree with the format 5 header. |
+| `{{hbeAutoSave}}`          | `autoSave`     | attr-escaped      | `"true"` opts into IndexedDB key caching. Default `"false"`. |
+| `{{hbeMessage}}`           | `message`      | attr-escaped      | Password field label. |
 | `{{hbeButtonClass}}`       | `buttonClass`  | attr-escaped      | Optional extra class suffix for the submit button (currently used to hide it when `decryptButton.show: false`). |
 | `{{hbeButtonText}}`        | `buttonText`   | text-escaped      | Visible label for the decrypt submit button.                                   |
-| `{{hbeSalt}}`              | `salt`         | hex (validated)   | Per-post 32-byte PBKDF2 salt as 64 hex chars.                                  |
+| `{{hbeSalt}}`              | `salt`         | hex (validated)   | 32-byte KDF salt as 64 hex digits. |
 | `{{hbeNonce}}`             | `nonce`        | hex (validated)   | Per-post 12-byte AES-GCM nonce as 24 hex chars.                                |
-| `{{hbeEncryptedData}}`     | `ciphertext`   | hex (validated)   | AES-256-GCM ciphertext concatenated with its 16-byte auth tag, as hex.         |
+| `{{hbeEncryptedData}}`     | `ciphertext`   | hex (validated)   | Format 5: header (16 bytes), key commitment (32), padded-body ciphertext, tag (16), in order. |
 
 The seven `data-*` attributes the browser bundle reads from the
 `#hexo-blog-encrypt` wrapper are:
 
 | Attribute              | Source placeholder          | Used for                                            |
 | ---------------------- | --------------------------- | --------------------------------------------------- |
-| `data-hbe-format`      | `{{hbeFormat}}`             | Wire-format guard (must be `"4"`).                  |
+| `data-hbe-format`      | `{{hbeFormat}}`             | Emits `"5"`; older format 4 posts remain readable. |
 | `data-wpm`             | `{{hbeWrongPassMessage}}`   | Inline alert text on any decrypt failure.           |
-| `data-whm`             | `{{hbeWrongHashMessage}}`   | Reserved (alias of `wpm` under v4).                 |
-| `data-salt`            | `{{hbeSalt}}`               | PBKDF2 salt for key derivation.                     |
+| `data-whm`             | `{{hbeWrongHashMessage}}`   | Reserved for compatibility; does not select a separate error.                 |
+| `data-salt`            | `{{hbeSalt}}`               | Password KDF salt. |
 | `data-nonce`           | `{{hbeNonce}}`              | AES-GCM nonce.                                      |
-| `data-kdf-iterations`  | `{{hbeKdfIterations}}`      | PBKDF2 iteration count.                             |
-| `data-auto-save`       | `{{hbeAutoSave}}`           | Whether the derived key is persisted to `localStorage`. |
+| `data-kdf-iterations`  | `{{hbeKdfIterations}}`      | scrypt `N` or PBKDF2 iterations. |
+| `data-auto-save`       | `{{hbeAutoSave}}`           | Whether to save a non-extractable CryptoKey in IndexedDB. |
 
 The `stableSalt` option deliberately does not add a `data-*` attribute.
 It only changes how the server chooses `{{hbeSalt}}` when rendering the
 page. The browser uses `data-salt` to validate cached `autoSave` keys,
 then always decrypts with the current page's `data-nonce` and
-ciphertext. If AES-GCM authentication fails, the cache is cleared.
+ciphertext. If the commitment or AES-GCM authentication fails, the cache is cleared.
+
+## Styling and accessibility
+
+Keep `.hbe-button-text` so long labels can wrap alongside the busy spinner. Preserve `:focus-visible`, `prefers-reduced-motion` and the collapsed empty alert; do not add a second live-region setting to `role="alert"`. Mark decorative SVGs `aria-hidden="true"` and `focusable="false"`. Use `--hbe-*` properties to adapt the palette. Default text and controls are contrast-tested on their intended surfaces, not a WCAG certification for the site. See [Themes](Themes) for light and dark overrides.
 
 ## PJAX / SPA themes
 
@@ -99,7 +102,7 @@ that fire other events (or jQuery-only events) should call
 To keep the one-file-drop contract intact:
 
 - **Don’t** introduce new `data-*` attributes without updating BOTH the
-  server filter (`src/server/template.js`'s `PLACEHOLDERS` table + the v4
+  server filter (`src/server/template.js`'s `PLACEHOLDERS` table + the
   config flow in `src/server/config.js`) AND the browser bundle
   (`src/browser/main.js`'s `readWireFormat`). These two halves share an
   implicit wire format and the version is bumped via `{{hbeFormat}}`.

@@ -1,7 +1,7 @@
 # hexo-blog-encrypt
 
-Hexo plugin that encrypts posts at build time (PBKDF2-SHA256 + AES-256-GCM,
-Node `crypto`) and decrypts them in the browser (Web Crypto). This file is a
+Package v4.2.0 encrypts Hexo posts at build time (default scrypt + AES-256-GCM).
+It writes wire format 5; the browser reads formats 5 and 4. This file is a
 thin pointer: project details live in [`wiki/`](wiki/).
 
 ## Read first
@@ -16,7 +16,8 @@ thin pointer: project details live in [`wiki/`](wiki/).
 only source of truth for documentation, for agents and humans alike. There is
 no `docs/` folder. Each topic has an English `wiki/<Page>.md` and a Chinese
 `wiki/<Page>-zh-CN.md` with matching heading structure and equivalent facts;
-update both in the same change.
+update both in the same change. The bilingual `wiki/_Sidebar.md` is the only
+exception to pairing.
 Load only the English files for routine agent context; read the Chinese files
 only when editing or verifying translations. Link other pages by bare page name
 (`[Security Model](Security-Model)`), stay in the current language except for
@@ -49,7 +50,7 @@ npm run test:server  # Node tests with 100% coverage gate
 npm run test:e2e     # Playwright against a real Hexo build of tests/fixtures/hexo-site
 npm run test:docs    # docs and skill contract tests
 python3 scripts/check-wiki.py   # wiki language pairs, links, Home navigation
-npm test             # everything CI runs
+npm test             # lint, server/docs/skill tests and browser e2e
 ```
 
 ## Non-negotiables

@@ -2,7 +2,7 @@
 
 [简体中文](Themes-zh-CN)
 
-Eight reveal-animation themes ship with the plugin. They differ only in CSS — the prompt structure (password field, button, error region) is identical across all themes, so any theme works with any feature (button, autoSave, callbacks, …).
+The plugin ships 11 password prompts. They share a decryptor, form and error handling; your choice changes the look of the locked post.
 
 ## Gallery (live demo)
 
@@ -18,6 +18,9 @@ Each link goes to a live demo post. Password is `hello`.
 | `up`      | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) |
 | `wave`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) |
 | `xray`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) |
+| `minimal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
+| `card`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
+| `terminal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
 ## Selecting a theme
 
@@ -41,30 +44,20 @@ theme: xray
 
 Per-post setting overrides site-wide.
 
-## What changes between themes
+## Styling the prompt
 
-Themes are HTML/CSS bundles in `lib/hbe.<theme>.html`. They control:
+The prompts use `lib/hbe.<theme>.html` and one shared stylesheet. Override custom properties such as `--hbe-accent`, `--hbe-ink` or `--hbe-surface` in your site's CSS; for example, `.hbe-container { --hbe-radius: 0.5rem; }`. Theme selection does not change the wire format, form options or styling of the unlocked body.
 
-- **Reveal animation** — how the encrypted shell transitions to the decrypted body (fade, slide, blink, etc.)
-- **Visual styling** — colors, padding, typography of the password prompt
-
-They do **NOT** change:
-
-- Wire format (all themes use the same v4 ciphertext layout)
-- Browser bundle (`lib/hbe.bundle.js` is theme-agnostic)
-- Configuration schema
-- The decrypted post's appearance — once the post reveals, your normal Hexo theme styles apply
+The palette follows the OS `prefers-color-scheme`, and honors `[data-theme="dark"]`, `.dark`, `.dark-mode` and `[data-user-color-scheme="dark"]`. Force light colors with `[data-theme="light"]` or `[data-user-color-scheme="light"]`. Default colors are contrast-tested on their intended surfaces; check again if you change them. Preserve the `:focus-visible` indicator and `prefers-reduced-motion` behavior.
 
 ## Adding your own theme
 
-1. Copy `lib/hbe.default.html` to `lib/hbe.<your-name>.html`.
-2. Edit the markup / CSS. Keep the **slot tokens** intact (`__abstract__`, `__message__`, `__decrypt_button__`, etc.) — the server-side template engine fills them at build time.
-3. Reference it in config: `theme: your-name`.
+Copy `lib/hbe.default.html` to `lib/hbe.<name>.html` and select `theme: <name>`. Preserve every token in the `PLACEHOLDERS` table in [`src/server/template.js`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/src/server/template.js):
 
-The slot list is documented in `src/server/template.js#ALLOWED_SLOTS` (the only allow-list the renderer accepts).
-
-If you build a theme worth sharing, please open a PR — we love new ones.
+- `{{hbeFormat}}`, `{{hbeWrongPassMessage}}`, `{{hbeWrongHashMessage}}`, `{{hbeKdfIterations}}`, `{{hbeAutoSave}}`
+- `{{hbeMessage}}`, `{{hbeButtonClass}}`, `{{hbeButtonText}}`
+- `{{hbeSalt}}`, `{{hbeNonce}}`, `{{hbeEncryptedData}}`
 
 ## Theme contract testing
 
-Every shipped theme is exercised by the e2e suite (`tests/e2e/theme-contract.spec.js`) against the v4 wire format. To add a new theme without breaking CI, materialize one fixture post per theme — see `tests/helpers/buildSite.js#materializePosts`. The harness auto-discovers themes via the `hbe.<name>.html` filename pattern.
+`tests/helpers/buildSite.js` discovers themes by filename and creates a fixture post for each one. Run `npm test` to exercise format 5 encryption, unlocking and the wrapper contract. See [Theme Authoring](Theme-Authoring) for attribute meanings and accessibility requirements.

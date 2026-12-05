@@ -39,7 +39,7 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-test('wiki/Theme-Authoring.md exists and encodes the v4 one-file theme drop contract', () => {
+test('wiki/Theme-Authoring.md exists and encodes the one-file theme drop contract', () => {
   assert.ok(fs.existsSync(themesDoc), 'wiki/Theme-Authoring.md must exist');
   const body = read(themesDoc);
   assert.ok(
@@ -59,7 +59,7 @@ test('wiki/Theme-Authoring.md exists and encodes the v4 one-file theme drop cont
   for (const attrName of REQUIRED_DATA_ATTR_NAMES) {
     assert.ok(
       body.includes(attrName),
-      `wiki/Theme-Authoring.md must reference v4 data attribute "${attrName}"`
+      `wiki/Theme-Authoring.md must reference data attribute "${attrName}"`
     );
   }
   // The v3 IIFE was removed in v4; the doc must NOT advertise it as the
@@ -508,3 +508,85 @@ for (const n of ['minimal', 'card', 'terminal']) {
     assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
   });
 }
+
+// Check each translation against the same wire, asset and navigation contracts.
+const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
+const THEME_LABELS = THEME_NAMES.map(n => `\`${n}\``);
+const POLICY = 'https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md';
+const SERVED = ['css/hbe.<hex10>.css', 'lib/hbe.<hex10>.js', 'SHA-384'];
+const KDF_DEFAULTS = ['scrypt', '32768', 'pbkdf2-sha256', '600000', 'pbkdf2-sha512', '220000'];
+const GALLERY = THEME_NAMES.map(n => `](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/${n}/)`);
+
+function documents(body, ...facts) {
+  for (const fact of facts) assert.ok(body.includes(fact), `missing ${fact}`);
+}
+
+function wikiPair(page, check) {
+  for (const suffix of ['', '-zh-CN']) {
+    const file = `${page}${suffix}.md`;
+    try {
+      check(read(path.join(repoRoot, 'wiki', file)), suffix);
+    } catch (cause) {
+      throw new Error(`${file}: ${cause.message}`, { cause });
+    }
+  }
+}
+
+test('wiki publication describes the unpaired bilingual navigation mirror', () => {
+  wikiPair('Wiki-Publication', (body, zh) => {
+    documents(body, '_Sidebar.md', '<details open>', '<details>', 'Home', 'Home-zh-CN', zh ? '逐字节' : 'byte-identical');
+  });
+});
+
+test('security model separates envelope authentication from host and offline threats', () => {
+  wikiPair('Security-Model', (body, zh) => {
+    documents(body, POLICY, ...KDF_DEFAULTS, 'HKDF-SHA256', '92', 'Padmé', 'XSS', 'IndexedDB', 'CryptoKey', zh ? '离线' : 'offline');
+    assert.doesNotMatch(body, /please open a GitHub issue|请提交 GitHub issue/i);
+  });
+});
+
+test('architecture distinguishes package inputs, integrity of emitted assets, and the two readers', () => {
+  wikiPair('Architecture', body => documents(body, ...SERVED, 'lib/hbe.style.css', 'lib/hbe.bundle.js', 'sourceMappingURL', 'IIFE',
+    'data-hbe-format="5"', 'HKDF', 'Padmé', 'IndexedDB', 'CryptoKey', 'AES-GCM', '92'));
+});
+
+test('configuration reference lists bounded KDF profiles and still-supported aliases', () => {
+  wikiPair('Configuration-Reference', (body, zh) => {
+    documents(body, ...KDF_DEFAULTS, '8192–262144', '1–32', '1–16', '100000–10000000', 'log2(N) < 16*r', '128*r*N ≤ 128 MiB', 'N*r*p ≤ 1048576', ...THEME_LABELS, 'IndexedDB', 'v4.2.0');
+    for (const [old, current] of [['wrong_hash_message', 'wrong_pass_message'], ['template', 'theme']]) {
+      const row = body.split('\n').find(l => l.startsWith(`| \`${old}\` |`));
+      assert.ok(row?.includes(`\`${current}\``));
+      assert.match(row, zh ? /弃用/ : /deprecated/i);
+      assert.doesNotMatch(row, /removed|移除/);
+    }
+  });
+});
+
+test('theme gallery links every shipped prompt and documents actual template tokens', () => {
+  wikiPair('Themes', body => {
+    documents(body, ...GALLERY, ...REQUIRED_PLACEHOLDERS, 'PLACEHOLDERS', 'src/server/template.js', '--hbe-accent',
+      'prefers-color-scheme', '[data-theme="dark"]', '.dark-mode', '[data-user-color-scheme="dark"]', '[data-theme="light"]', 'prefers-reduced-motion');
+    assert.doesNotMatch(body, /__abstract__|__message__|__decrypt_button__|ALLOWED_SLOTS/);
+  });
+});
+
+test('theme authoring describes the format 5 wrapper and accessible styling in both languages', () => {
+  wikiPair('Theme-Authoring', body => {
+    documents(body, ...REQUIRED_PLACEHOLDERS, ...REQUIRED_DATA_ATTR_NAMES, ...THEME_LABELS,
+      'scrypt', 'PBKDF2', 'IndexedDB', 'role="alert"', 'aria-hidden="true"', ':focus-visible', 'prefers-reduced-motion');
+    assert.doesNotMatch(body, /aria-live="polite"|250000/);
+    assert.ok(body.split('\n').length <= 200);
+  });
+});
+
+test('home introduces the sidebar, current defaults and tested engines without losing navigation', () => {
+  wikiPair('Home', (body, suffix) => {
+    documents(body, '`_Sidebar.md`', 'scrypt', 'IndexedDB', ...THEME_LABELS, 'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8',
+      `](Wiki-Publication${suffix})`, 'hexo-encrypt-toc');
+    assert.doesNotMatch(body, /\]\(_Sidebar/);
+  });
+});
+
+test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
+  documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
+});

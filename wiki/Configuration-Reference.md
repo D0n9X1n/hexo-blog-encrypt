@@ -12,7 +12,7 @@ There are three places, in increasing precedence:
 2. **Site config**: `_config.yml` → `encrypt:` block — applies to every encrypted post
 3. **Post front matter** — overrides site config for that one post
 
-The merge is **deep** for nested objects (`kdf`, `decryptButton`) and **replacement** for arrays (notably `encrypt.tags`).
+`decryptButton` merges by field. Arrays such as `encrypt.tags` are replaced; KDF cost inheritance depends on the algorithm (see below).
 
 ## All options
 
@@ -20,16 +20,16 @@ The merge is **deep** for nested objects (`kdf`, `decryptButton`) and **replacem
 
 | Key | Type | Where | Notes |
 |---|---|---|---|
-| `password` | string | post front matter, or `tags[].password` in `_config.yml` | The password that unlocks the post. Must be non-empty. Setting `password: ""` in front matter **disables** encryption for a post that would otherwise inherit a tag-based password. |
+| `password` | literal or `{ env: NAME }` | front matter or `tags[].password` | An empty string disables encryption for that post. Environment variables are read at build time; a missing or empty variable fails the build. |
 
 ### Display
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `abstract` | string | `Here's something encrypted, password is required to continue reading.` | Shown above the password field. |
+| `abstract` | string | `Here's something encrypted, password is required to continue reading.` | Public excerpt for indexes and archives, not an extract of the body. |
 | `message` | string | `Hey, password is required here.` | Shown next to the password field. |
-| `theme` | string | `default` | One of: `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`. See [Themes](Themes). |
-| `wrong_pass_message` | string | `Oh, this is an invalid password. Check and try again, please.` | Inline error shown when decryption fails (wrong password OR tampered ciphertext — v4 unifies both via GCM auth-tag failure). |
+| `theme` | string | `default` | One of: `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`, `minimal`, `card`, `terminal`. See [Themes](Themes). |
+| `wrong_pass_message` | string | `Oh, this is an invalid password. Check and try again, please.` | Inline error shown when decryption fails (wrong password, commitment mismatch and GCM authentication failure use the same message). |
 
 ### Decrypt button (v4)
 
@@ -44,7 +44,7 @@ decryptButton:
 | `decryptButton.show` | boolean | `true` | Render a clickable Decrypt button next to the password field. Set `false` to keep only Enter-to-submit. |
 | `decryptButton.text` | string | `'Decrypt'` | Button label. Set to your localized term. |
 
-Themes that already include their own button via `<%- decrypt_button %>` template slot ignore this option.
+All shipped themes honor both options.
 
 ### autoSave (v4)
 
@@ -54,7 +54,7 @@ autoSave: false     # boolean
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `autoSave` | boolean | `false` | When `true`, the **derived key** (not the password, not the plaintext) is cached in `localStorage` keyed by the post's URL. A subsequent reload of the same page auto-decrypts. Off by default — opt in per post or globally. See [Security Model](Security-Model) for what this leaks. |
+| `autoSave` | boolean | `false` | Cache a non-extractable CryptoKey per post in IndexedDB, never the password or body. Leave this off on shared devices. See [Security Model](Security-Model). |
 
 ### stableSalt (v4.0.2+)
 
@@ -64,24 +64,33 @@ stableSalt: false   # boolean
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `stableSalt` | boolean | `false` | When `true`, the per-post PBKDF2 salt is derived **deterministically from the post permalink** instead of being random, so it stays identical across clean static rebuilds. Pairs with `autoSave`: on platforms that regenerate HTML from a clean environment every deploy (Cloudflare Pages, Vercel, Netlify, GitHub Actions), a key cached from a previous build keeps working because the salt — and therefore the derived key — is unchanged. **Only the salt is stable; the AES-GCM nonce is still random for every encryption**, so no nonce reuse. If the permalink changes, the stable salt changes and that page's existing `localStorage` cache is invalidated. Off by default — opt in per post or globally. Read the deterministic-salt tradeoff in [Security Model](Security-Model) before enabling. |
+| `stableSalt` | boolean | `false` | Derive the salt from a nonempty permalink instead of choosing it randomly, so `autoSave` can survive clean rebuilds. A permalink change invalidates the cache. Each encryption still uses a fresh random nonce; the current envelope is always authenticated. |
 
 ### KDF (v4)
 
 ```yaml
 kdf:
-  iterations: 250000   # integer
+  algorithm: scrypt
+  N: 32768
+  r: 8
+  p: 3
 ```
 
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `kdf.iterations` | integer | `250000` | PBKDF2-SHA256 iteration count. **Floor: 100 000** (build aborts below). **Recommended: ≥ 600 000** (OWASP 2023 for PBKDF2-SHA256) — values below `600_000` log a warning at build time. Higher = slower brute force, slower decrypt. The cost is paid once per password attempt in the reader's browser; on a 2024 laptop, 250 000 iterations is ≈ 30 ms. |
+| `kdf.algorithm` | Default cost | Valid range (inclusive integers) |
+| --- | --- | --- |
+| `scrypt` (default) | `N=32768, r=8, p=3` | `N` is a power of two from 8192–262144; `r` is 1–32 and `p` is 1–16. |
+| `pbkdf2-sha256` | `iterations: 600000` | 100000–10000000 |
+| `pbkdf2-sha512` | `iterations: 220000` | 100000–10000000 |
+
+All three scrypt constraints must also hold: `log2(N) < 16*r`, `128*r*N ≤ 128 MiB`, and `N*r*p ≤ 1048576`. Out-of-range or mixed-family costs fail the build. Costs below the selected PBKDF2 preset warn, as does scrypt with `r < 8` or `N*r*p < 655360`.
+
+The plugin resolves site and then post `kdf` settings. Staying with the same algorithm inherits unspecified costs; switching starts from the new algorithm's preset. Without `algorithm`, bare `iterations` retains the inherited PBKDF2 hash or selects SHA-256 when switching from scrypt. Supplying `N`, `r` or `p` selects scrypt.
 
 ### Logging
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `silent` | boolean | `false` | Suppress build-time `INFO`/`WARN` logs from this plugin. Errors still propagate. |
+| `silent` | boolean | `false` | Suppress build-time info logs; warnings and errors remain visible. |
 
 ### Tag registry
 
@@ -99,8 +108,8 @@ tags:
 
 | Key | Status | Notes |
 |---|---|---|
-| `wrong_hash_message` | **Deprecated in v4, removed in v5.** | Was the v3 message for "ciphertext was tampered with." Under AES-GCM, wrong-password and tampered-ciphertext failures are cryptographically indistinguishable, so this is now an alias for `wrong_pass_message`. Setting it logs a warning. Set `wrong_pass_message` instead. |
-| `template` | **Deprecated since v3, removed in v5.** | Old name for `theme`. |
+| `wrong_hash_message` | Deprecated, still accepted in v4.2.0 | Use `wrong_pass_message`. This deprecated alias defaults to the resolved password error. Setting it warns; the reader does not show a separate tampering message. |
+| `template` | Deprecated, still accepted in v4.2.0 | Old name for `theme`. |
 
 ## Worked examples
 
@@ -133,7 +142,8 @@ encrypt:
     show: true
     text: '復号'
   kdf:
-    iterations: 1000000   # ~120 ms decrypt cost on a 2024 laptop
+    algorithm: pbkdf2-sha256
+    iterations: 1000000
 ```
 
 ### Per-post override of one site default
@@ -174,12 +184,12 @@ For each post the plugin computes:
 
 ```
 DEFAULTS
-  ⇣ deep-merge with selected keys from _config.yml#encrypt
-  ⇣ deep-merge with selected keys from post front matter
+  + _config.yml: encrypt
+  + post front matter (highest precedence)
 = effective config for this post
 ```
 
-Selected keys (the allow-list) are: `password`, `abstract`, `message`, `theme`, `template`, `wrong_pass_message`, `wrong_hash_message`, `silent`, `autoSave`, `decryptButton`, `kdf`, plus `tags` from the site config only.
+Selected keys (the allow-list) are: `password`, `abstract`, `message`, `theme`, `template`, `wrong_pass_message`, `wrong_hash_message`, `silent`, `autoSave`, `stableSalt`, `decryptButton`, `kdf`, plus `tags` from the site config only. The filter runs for a nonempty post password or a matching tag, not for a site-wide password alone.
 
 Anything else in front matter is **ignored** by this plugin (Hexo's other filters still see it).
 
