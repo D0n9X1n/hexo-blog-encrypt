@@ -17,13 +17,18 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     assert.deepEqual(pkg.files, ['index.js', 'src/server/', 'lib/']);
   });
 
-  for (const [name, floor] of [['cross-spawn', [7, 1, 0]], ['glob', [14, 0, 6]]]) {
+  for (const [name, floor] of [
+    ['cross-spawn', [7, 1, 0]], ['glob', [14, 0, 6]],
+    ['dompurify', [3, 5, 0]], ['minimatch', [11, 0, 8]],
+  ]) {
     test(`locked ${name} resolutions include the advisory fix`, () => {
       const entries = Object.entries(locked()).filter(([key]) => key.endsWith(`/node_modules/${name}`) || key === `node_modules/${name}`);
       assert.ok(entries.length, `no ${name} resolution checked`);
       for (const [key, { version }] of entries) {
         assert.match(version, /^\d+\.\d+\.\d+$/);
         const parts = version.split('.').map(Number);
+        // Both minimatch advisory ranges start at 7.x or later.
+        if (name === 'minimatch' && parts[0] < 7) continue;
         const difference = parts.map((n, i) => n - floor[i]).find(n => n !== 0);
         assert.ok((difference || 0) >= 0, `${key}@${version} needs >=${floor.join('.')}`);
       }
