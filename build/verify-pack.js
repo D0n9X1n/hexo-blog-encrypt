@@ -40,6 +40,7 @@ const REQUIRED = [
   'index.js',
   'src/server/config.js',
   'src/server/crypto.js',
+  'src/server/format.js',
   'src/server/generator.js',
   'src/server/index.js',
   'src/server/logger.js',
