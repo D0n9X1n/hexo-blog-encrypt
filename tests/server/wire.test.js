@@ -107,6 +107,17 @@ test('v5 decodes each transcript with a canonical KDF key', () => {
   }
 });
 
+test('v5 requires decimal DOM iterations before decoding even a 250000-iteration header', () => {
+  const v = vectors[0];
+  const header = Buffer.from(v.header, 'hex');
+  header.writeUInt32BE(250000, 8);
+  const raw = transcript(v, 250000, header.toString('hex'));
+  assert.deepEqual(parseWire(raw).wire.kdf, { algorithm: 'pbkdf2-sha256', iterations: 250000 });
+  for (const iterations of [undefined, '', '250000\n', '250000abc']) {
+    assertRejected({ ...raw, iterations }, `iterations: ${JSON.stringify(iterations)}`);
+  }
+});
+
 test('v5 rejects leading-zero DOM costs before decoding the header', () => {
   for (const [i, v] of vectors.entries()) assertRejected(transcript(v, i === 2 ? '032768' : '0100000'));
 });

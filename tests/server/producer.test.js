@@ -60,6 +60,34 @@ test('deriveIKM treats a numeric password as its decimal string', async () => {
   assert.deepEqual(await deriveIKM(12345, salt, kdf), await deriveIKM('12345', salt, kdf));
 });
 
+for (const kdf of [{ algorithm: 'pbkdf2-sha256', iterations: 100000 }, { algorithm: 'scrypt', N: 8192, r: 8, p: 1 }]) {
+  for (const fail of [false, true]) {
+    test(`deriveIKM wipes its ${kdf.algorithm} password buffer on ${fail ? 'rejection' : 'success'}`, async () => {
+      const password = 'secret-pw';
+      const salt = fail ? null : Buffer.alloc(32);
+      const original = Buffer.from;
+      let pw;
+      try {
+        Buffer.from = function (input, ...args) {
+          const buffer = original(input, ...args);
+          if (input === password) {
+            assert.equal(buffer.toString('utf8'), password);
+            pw = buffer;
+          }
+          return buffer;
+        };
+        const result = deriveIKM(password, salt, kdf);
+        if (fail) await assert.rejects(result, { code: 'ERR_INVALID_ARG_TYPE' });
+        else await result;
+        assert.ok(Buffer.isBuffer(pw), 'password buffer was allocated');
+        assert.ok(pw.every(b => b === 0), 'password buffer was wiped');
+      } finally {
+        Buffer.from = original;
+      }
+    });
+  }
+}
+
 test('deriveIKM rejects an out-of-policy PBKDF2 cost', async () => {
   const kdf = { algorithm: 'pbkdf2-sha256', iterations: 1 };
   await assert.rejects(deriveIKM('test', Buffer.alloc(32), kdf), /kdf\.iterations/);

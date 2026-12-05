@@ -21,6 +21,14 @@ test('HMAC expansion matches PBKDF2-SHA256 with one iteration for 1025 bytes', a
   }
 });
 
+test('hmacKey returns a non-extractable key for empty and non-empty passwords', async () => {
+  for (const password of ['', 'secret-pw']) {
+    const key = await hmacKey(Buffer.from(password));
+    assert.equal(key.extractable, false);
+    await assert.rejects(globalThis.crypto.subtle.exportKey('raw', key));
+  }
+});
+
 test('a trailing zero on a short HMAC key is equivalent to RFC 2104 key padding', async () => {
   const sign = async password => globalThis.crypto.subtle.sign(
     'HMAC', await hmacKey(Buffer.from(password)), Uint8Array.of(1, 2, 3)
@@ -73,6 +81,25 @@ test('scrypt matches the first three RFC 7914 section 12 vectors', async () => {
   for (const [P, S, N, r, p, expected] of cases) {
     const result = await scrypt(Buffer.from(P), Buffer.from(S), N, r, p, 64);
     assert.equal(Buffer.from(result).toString('hex'), expected);
+  }
+});
+
+test('scrypt yields to an independent timer every 2048 steps by default', async () => {
+  const original = globalThis.setTimeout;
+  let slices = 0, beats = 0, done = false;
+  try {
+    globalThis.setTimeout = (callback, ms, ...args) => {
+      if (ms === 0) {
+        slices++;
+        original(() => { if (!done) beats++; }, 0);
+      }
+      return original(callback, ms, ...args);
+    };
+    await scrypt(Buffer.from('pleaseletmein'), Buffer.from('SodiumChloride'), 16384, 8, 1, 64);
+    done = true;
+    assert.deepEqual([slices, beats], [16, 16]);
+  } finally {
+    globalThis.setTimeout = original;
   }
 });
 
