@@ -916,7 +916,7 @@ test('#259: site language zh-CN renders Chinese default message, button and abst
     const data = makeSyntheticData({ title: 'zh-defaults', password: 'p' });
     await hexo.execFilter('after_post_render', data, { context: hexo });
     assert.ok(data.content.includes('您好, 这里需要密码.'));
-    assert.match(data.content, /<button class="hbe hbe-button"[^>]*>解密<\/button>/);
+    assert.match(data.content, /<button class="hbe hbe-button" type="submit"><span class="hbe hbe-button-text">解密<\/span><\/button>/);
     assert.equal(extractPayload(data.content).wpm, '抱歉, 这个密码看着不太对, 请再试试.');
     assert.equal(data.more, '有东西被加密了, 请输入密码查看.');
 
@@ -968,7 +968,7 @@ test('decryptButton.show=false adds the hidden button class', async () => {
   await hexo.execFilter('after_post_render', data, { context: hexo });
   assert.match(
     data.content,
-    /<button class="hbe hbe-button hbe-button-hidden"[^>]*>\s*Custom\s*<\/button>/
+    /<button class="hbe hbe-button hbe-button-hidden" type="submit"><span class="hbe hbe-button-text">Custom<\/span><\/button>/
   );
 });
 
@@ -979,7 +979,7 @@ test('decryptButton with non-string text falls back to default "Decrypt"', async
   hexo.config.encrypt = { decryptButton: { show: true, text: 12345 } };
   const data = makeSyntheticData({ title: 'numeric-btn', password: 'p' });
   await hexo.execFilter('after_post_render', data, { context: hexo });
-  assert.match(data.content, /<button class="hbe hbe-button"[^>]*>Decrypt<\/button>/);
+  assert.match(data.content, /<button class="hbe hbe-button" type="submit"><span class="hbe hbe-button-text">Decrypt<\/span><\/button>/);
 });
 
 // ---------------------------------------------------------------------------

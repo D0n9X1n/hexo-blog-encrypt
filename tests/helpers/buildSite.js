@@ -135,6 +135,13 @@ function materializePosts(fixtureDir, themes) {
     written.push(dest);
   }
 
+  for (const theme of ['minimal', 'card', 'terminal']) {
+    const name = `theme-${theme}.md`;
+    const dest = path.join(postsDir, name);
+    fs.copyFileSync(path.join(REPO_ROOT, 'demo/source/_posts', name), dest);
+    written.push(dest);
+  }
+
   return written;
 }
 

@@ -374,8 +374,44 @@ test.describe('saved keys (#248)', () => {
   }
 
   test('"Forget saved key" appears after a cached decrypt and clears the entry', async ({ page }) => {
+    const ring = async (node) => {
+      await expect(node).toBeFocused();
+      expect(await node.evaluate((e) => e.matches(':focus-visible'))).toBe(true);
+      await expect(node).toHaveCSS('outline-color', 'rgb(40, 88, 138)');
+      await expect(node).toHaveCSS('outline-style', 'solid');
+      await expect(node).toHaveCSS('outline-width', '3px');
+      await expect(node).toHaveCSS('outline-offset', '3px');
+      expect(
+        await node.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          const fits = (l, t, b, h) => r.left - 6 >= l && r.top - 6 >= t && r.right + 6 <= b && r.bottom + 6 <= h;
+          for (let p = e.parentElement; p; p = p.parentElement) {
+            if (/hidden|clip|auto|scroll/.test(getComputedStyle(p).overflow)) {
+              const v = p.getBoundingClientRect();
+              if (!fits(v.left, v.top, v.right, v.bottom)) return false;
+            }
+          }
+          return fits(0, 0, innerWidth, innerHeight);
+        }),
+      ).toBe(true);
+    };
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.addInitScript(() => {
+      const resize = () => { document.documentElement.style.fontSize = '200%'; };
+      if (document.documentElement) resize();
+      else document.addEventListener('DOMContentLoaded', resize, { once: true });
+    });
     await page.goto('/autosave-default/');
-    await unlock(page, page.locator('#hbePass'), 'hello');
+    await page.keyboard.press('Tab');
+    const input = page.locator('#hbePass');
+    await input.focus();
+    await ring(input);
+    await page.keyboard.press('Tab');
+    const submit = page.locator('.hbe-button');
+    await submit.focus();
+    await ring(submit);
+    await unlock(page, input, 'hello');
     await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
     const forget = page.getByRole('button', { name: 'Forget saved key' });
     // Not offered after typing the password.
@@ -385,13 +421,21 @@ test.describe('saved keys (#248)', () => {
     await page.reload();
     await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
     await expect(forget).toBeVisible();
+    await expect(page.locator('.hbe-forget + .hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
+    await page.keyboard.press('Tab');
     await forget.focus();
+    await ring(forget);
+    await expect(forget).toHaveCSS('min-block-size', '88px');
+    await expect(page.locator('.hbe-forget')).toHaveCSS('padding-inline-start', '16px');
     await page.keyboard.press('Enter');
 
     await expect(forget).toHaveCount(0);
     const status = page.locator('.hbe-forget [role="status"]');
     await expect(status).toHaveText('Saved key forgotten.');
     await expect(status).toBeFocused();
+    await ring(status);
+    await expect(page.locator('.hbe-decrypted-content')).toBeInViewport();
+    await expect(page.locator('.hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
     expect(await savedKeys(page)).toEqual([]);
 
     await page.reload();

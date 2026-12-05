@@ -1,0 +1,24 @@
+<div class="hbe hbe-container" id="hexo-blog-encrypt"
+     data-hbe-format="{{hbeFormat}}"
+     data-wpm="{{hbeWrongPassMessage}}"
+     data-whm="{{hbeWrongHashMessage}}"
+     data-salt="{{hbeSalt}}"
+     data-nonce="{{hbeNonce}}"
+     data-kdf-iterations="{{hbeKdfIterations}}"
+     data-auto-save="{{hbeAutoSave}}">
+  <script id="hbeData" type="hbeData">
+    {{hbeEncryptedData}}
+  </script>
+  <div class="hbe hbe-content">
+    <form id="hbeForm" class="hbe hbe-form">
+      <div class="hbe hbe-input hbe-input-terminal">
+      <input class="hbe hbe-input-field hbe-input-field-terminal" type="password" id="hbePass">
+      <label class="hbe hbe-input-label hbe-input-label-terminal" for="hbePass">
+        <span class="hbe hbe-input-label-content hbe-input-label-content-terminal">{{hbeMessage}}</span>
+      </label>
+    </div>
+      <button class="hbe hbe-button{{hbeButtonClass}}" type="submit"><span class="hbe hbe-button-text">{{hbeButtonText}}</span></button>
+      <div class="hbe hbe-error" role="alert"></div>
+    </form>
+  </div>
+</div>

@@ -37,10 +37,7 @@ const { openV5 } = require('../helpers/open-v5');
 const { routeWire } = require('../helpers/route-wire');
 const { encrypt } = require('../../src/server/crypto');
 
-const THEMES_FILE = path.join(__dirname, '.themes.json');
-const themes = fs.existsSync(THEMES_FILE)
-  ? JSON.parse(fs.readFileSync(THEMES_FILE, 'utf8'))
-  : discoverThemes();
+const themes = discoverThemes();
 
 const SECRET = 'THE SECRET IS BUTTERFLY';
 const PASSWORD = 'hello';
@@ -87,7 +84,18 @@ for (const theme of themes) {
         if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
 
-      await page.goto(`/encrypted-${theme}/`);
+      const policy = "default-src 'self'; script-src 'self' 'nonce-hbe-demo'; style-src 'self'";
+      await page.route(`**/encrypted-${theme}/`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': policy } });
+      });
+      await page.addInitScript(() => {
+        window.violations = [];
+        document.addEventListener('securitypolicyviolation', (e) => window.violations.push([e.effectiveDirective, e.blockedURI]));
+      });
+      const res = await page.goto(`/encrypted-${theme}/`);
+      expect(res.status()).toBe(200);
+      expect(res.headers()['content-security-policy']).toBe(policy);
 
       if (!baseURLProbeDone) {
         expect(page.url(), 'baseURL did not propagate from globalSetup')
@@ -109,15 +117,14 @@ for (const theme of themes) {
 
       await expect(page.locator('body')).toContainText(SECRET);
 
-      // The fixture template embeds `<script>window.__seenScript = true;</script>`
-      // inside the encrypted body. Verify the v3 script-resurrection trick
-      // in `dom.js` (innerHTML-inserted scripts re-created as live nodes)
-      // still executes user scripts after decryption — a regression here
-      // would silently break user themes that depend on inline scripts.
+      // A restored inline script must retain its nonce and run under the header policy.
       await expect.poll(
         () => page.evaluate(() => window.__seenScript === true),
         { timeout: 2000 }
       ).toBe(true);
+
+      expect(await page.locator('.hbe-decrypted-content script').evaluate((s) => s.nonce)).toBe('hbe-demo');
+      expect(await page.evaluate(() => window.violations)).toEqual([]);
 
       // The wrapper is replaced by a new element with the same id but
       // an added .hbe-decrypted-content class.

@@ -450,11 +450,61 @@ test('Claude Code config is limited to CLAUDE.md and the user-facing skill', () 
   assert.deepEqual(fs.readdirSync(path.join(repoRoot, 'skills', 'hexo-encrypt-toc')), ['SKILL.md']);
 });
 
-test('SP1: eight unchanged theme wrapper contracts', () => {
-  for (const theme of ['blink', 'default', 'flip', 'shrink', 'surge', 'up', 'wave', 'xray']) {
-    const html = read(path.join(repoRoot, 'lib', `hbe.${theme}.html`));
-    assert.deepEqual([...new Set(html.match(/\{\{hbe\w+\}\}/g))].sort(), [...REQUIRED_PLACEHOLDERS].sort(), theme);
-    const wrapper = html.match(/<[^>]*\bid="hexo-blog-encrypt"[^>]*>/)[0];
-    assert.deepEqual(wrapper.match(/\bdata-[\w-]+(?==)/g).sort(), [...REQUIRED_DATA_ATTR_NAMES].sort(), theme);
+test('SP4: eleven shipped theme wrapper contracts', () => {
+  const names = 'blink card default flip minimal shrink surge terminal up wave xray'.split(' ');
+  assert.deepEqual(require('./helpers/buildSite').discoverThemes(), names);
+  for (const name of names) {
+    const h = read(path.join(repoRoot, `lib/hbe.${name}.html`));
+    const w = h.match(/<div class="hbe hbe-container" id="hexo-blog-encrypt"[^>]*>/)[0];
+    assert.deepEqual([...new Set(h.match(/\{\{hbe\w+\}\}/g))].sort(), [...REQUIRED_PLACEHOLDERS].sort());
+    assert.deepEqual(w.match(/\bdata-[\w-]+(?==)/g).sort(), [...REQUIRED_DATA_ATTR_NAMES].sort());
+    for (const [a, t] of Object.entries({
+      'hbe-format': 'Format',
+      wpm: 'WrongPassMessage',
+      whm: 'WrongHashMessage',
+      salt: 'Salt',
+      nonce: 'Nonce',
+      'kdf-iterations': 'KdfIterations',
+      'auto-save': 'AutoSave',
+    })) {
+      assert.ok(w.includes(`data-${a}="{{hbe${t}}}"`));
+    }
+    for (const slot of [
+      '<form id="hbeForm" class="hbe hbe-form">',
+      `class="hbe hbe-input hbe-input-${name}"`,
+      `class="hbe hbe-input-field hbe-input-field-${name}" type="password" id="hbePass"`,
+      `<label class="hbe hbe-input-label hbe-input-label-${name}" for="hbePass">`,
+      `<span class="hbe hbe-input-label-content hbe-input-label-content-${name}">{{hbeMessage}}</span>`,
+      '<button class="hbe hbe-button{{hbeButtonClass}}" type="submit"><span class="hbe hbe-button-text">{{hbeButtonText}}</span></button>',
+      '<div class="hbe hbe-error" role="alert"></div>',
+    ]) {
+      assert.ok(h.includes(slot), `${name}: ${slot}`);
+    }
+    assert.match(h, /<script id="hbeData" type="hbeData">\s*\{\{hbeEncryptedData\}\}\s*<\/script>/);
+    assert.doesNotMatch(h, /\s(?:on\w+|style|aria-live|data-content)\s*=/i);
+    const svgs = h.match(/<svg\b[^>]*>/g) || [];
+    assert.equal(svgs.length, Number(['wave', 'surge', 'xray'].includes(name)));
+    for (const tag of svgs) {
+      assert.match(tag, /\bwidth="100%"/);
+      assert.match(tag, /viewBox="0 0 1200 60"/);
+      assert.match(tag, /aria-hidden="true"/);
+      assert.match(tag, /focusable="false"/);
+    }
   }
+  assert.doesNotMatch(read(path.join(repoRoot, 'tests/fixtures/themes/hbe.default.html')), /aria-live=/);
 });
+
+for (const n of ['minimal', 'card', 'terminal']) {
+  test('new demo source ' + n, () => {
+    const md = read(path.join(repoRoot, `demo/source/_posts/theme-${n}.md`));
+    const parts = md.split('<!-- more -->');
+    assert.equal(parts.length, 2);
+    for (const line of [`permalink: /demo/theme/${n}/`, `theme: ${n}`, '  - theme-demo', 'encrypt: true', 'password: hello']) {
+      assert.ok(parts[0].split('\n').includes(line));
+    }
+    assert.ok(parts[0].includes('public preview text'));
+    assert.ok(!parts[0].includes('the eagle has landed'));
+    assert.match(parts[1], /the eagle has landed/);
+    assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
+  });
+}

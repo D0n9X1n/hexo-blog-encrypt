@@ -51,7 +51,7 @@ const REQUIRED = [
   'package.json',
 ];
 
-const THEMES = ['default', 'blink', 'flip', 'shrink', 'surge', 'up', 'wave', 'xray'];
+const THEMES = ['default', 'blink', 'flip', 'shrink', 'surge', 'up', 'wave', 'xray', 'minimal', 'card', 'terminal'];
 
 // Allow-list: every shipped path MUST start with one of these prefixes
 // OR exactly match one of these filenames. Anything else fails the check.
