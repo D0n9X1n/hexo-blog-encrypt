@@ -383,3 +383,30 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
   color: var(--hbe-ink);
   -webkit-text-fill-color: var(--hbe-ink);
 }
+
+.hbe-form:not([aria-busy="true"]) .hbe-input-field:disabled {
+  border: 1px dashed var(--hbe-rule);
+  background: var(--hbe-well);
+  opacity: 1;
+  color: var(--hbe-ink);
+  -webkit-text-fill-color: var(--hbe-ink);
+  cursor: not-allowed;
+}
+
+.hbe-form:not([aria-busy="true"]) :is(.hbe-input-field-default, .hbe-input-field-up, .hbe-input-field-minimal, .hbe-input-field-terminal, .hbe-input-field-shrink):disabled {
+  border-width: 0;
+  border-style: none;
+  border-block-end: 2px dashed var(--hbe-rule);
+}
+
+.hbe-form:not([aria-busy="true"]) .hbe-input-field:disabled ~ .hbe-graphic {
+  visibility: hidden;
+}
+
+.hbe-button:disabled:not([aria-busy="true"]) {
+  opacity: 1;
+  color: var(--hbe-ink);
+  background: var(--hbe-well);
+  border: 1px dashed var(--hbe-rule);
+  cursor: not-allowed;
+}

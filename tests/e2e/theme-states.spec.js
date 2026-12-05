@@ -131,3 +131,32 @@ for (const [index, text] of [...labels, 'hidden'].entries()) {
     ).toEqual(['false', 'false', false, false]);
   });
 }
+
+const { discoverThemes } = require('../helpers/buildSite');
+
+for (const name of discoverThemes()) {
+  test('idle disabled ' + name, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(`/encrypted-${name}/`);
+    const input = page.locator('input');
+    const b = page.locator('.hbe-button');
+    await input.evaluate((f) => {
+      f.disabled = true;
+      f.form.querySelector('button').disabled = true;
+    });
+    await expect(input).toHaveCSS('border-bottom-style', 'dashed');
+    await expect(input).toHaveCSS('border-top-style', ['default', 'up', 'minimal', 'terminal', 'shrink'].includes(name) ? 'none' : 'dashed');
+    for (const [k, v] of [
+      ['color', 'rgb(32, 42, 52)'],
+      ['background-color', 'rgb(238, 242, 245)'],
+      ['cursor', 'not-allowed'],
+      ['opacity', '1'],
+    ]) {
+      await expect(input).toHaveCSS(k, v);
+    }
+    expect(await input.evaluate((f) => getComputedStyle(f).getPropertyValue('-webkit-text-fill-color'))).toBe('rgb(32, 42, 52)');
+    expect(await b.evaluate((e) => getComputedStyle(e, '::after').content)).toMatch(/^(none|normal)$/);
+    await expect(b).toHaveCSS('cursor', 'not-allowed');
+    if (['surge', 'wave', 'xray'].includes(name)) await expect(page.locator('.hbe-graphic')).toBeHidden();
+  });
+}
