@@ -378,3 +378,36 @@ for (const blocked of [false, true]) {
     ])).toEqual([blocked, blocked ? 'saved' : null, 'keep']);
   });
 }
+
+for (const mode of ['false', 'truthy', 'reject']) {
+  test(`demo unconfirmed: ${mode}`, async ({ page }) => {
+    const { body, library } = demoAssets();
+    await serveEncrypted(page, body, true);
+    await page.route('**/assets/script-order-widget.js', route => route.fulfill({
+      contentType: 'application/javascript', body: library,
+    }));
+    await page.goto('/encrypted-default/');
+    await submitPassword(page);
+    await expect(page.locator('#hbe-demo-status')).toHaveText('Ready. Decrypted with a password.');
+    await expect.poll(async () => (await records(page)).length).toBe(1);
+    await page.evaluate(mode => {
+      document.calls = [];
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() {
+          document.calls.push('localStorage');
+          throw Error('v5 must not access localStorage');
+        },
+      });
+      window.hexoBlogEncrypt.forget = async root => {
+        document.calls.push(root === document.querySelector('#hbe-script-demo') ? 'root' : 'wrong target');
+        if (mode === 'reject') throw Error('not committed');
+        return mode === 'false' ? false : 'yes';
+      };
+    }, mode);
+    await page.locator('#hbe-demo-reset').click();
+    await expect(page.locator('#hbe-demo-status')).toHaveText('Could not forget the saved key. Try again.');
+    expect(await page.evaluate(() => document.calls)).toEqual(['root']);
+    expect((await records(page)).map(r => r.id)).toEqual(['/encrypted-default/']);
+  });
+}
