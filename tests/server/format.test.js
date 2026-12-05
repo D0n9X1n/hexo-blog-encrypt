@@ -66,8 +66,8 @@ test('canonical sizes, length prefix, padding and UTF-8', () => {
   f.fill(65, 4, 257);
   assert.equal(unframe(f), 'A'.repeat(253));
   const bom = frame(256, 6);
-  bom.write('﻿界', 4);
-  assert.equal(unframe(bom), '﻿界');
+  bom.write('\uFEFF界', 4);
+  assert.equal(unframe(bom), '\uFEFF界');
 
   for (const bad of [Buffer.alloc(3), frame(256, 2 ** 24 + 1), frame(256, 253), frame(272, 0)]) {
     assert.throws(() => unframe(bad));
