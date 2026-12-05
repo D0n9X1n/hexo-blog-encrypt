@@ -1,5 +1,7 @@
 'use strict';
 
+const { readHeader } = require('../server/format');
+
 const NON_HEX = /[^a-f\d]/i;
 
 function validSize(length) {
@@ -33,14 +35,23 @@ function parseWire(raw, decode = bytes) {
     const iterations = Number(value);
     if (iterations < 1) return { ok: false };
 
-    // shortcut: v5 bodies stay unsupported until Task 10 adds their KDF contract.
-    if (version !== '4' || iterations > 2147483647) return { ok: false };
+    let kdf, kdfKey;
+    if (version === '4') {
+      if (iterations > 2147483647) return { ok: false };
+      kdf = { algorithm: 'pbkdf2-sha256', iterations };
+      kdfKey = 'pbkdf2-sha256:' + iterations;
+    } else {
+      if (value[0] === '0') return { ok: false };
+      kdf = readHeader(decode(ciphertext.slice(0, 32)));
+      if (iterations !== (kdf.N ?? kdf.iterations)) return { ok: false };
+      kdfKey = (ciphertext.slice(10, 12) + ciphertext.slice(16, 32)).toLowerCase();
+    }
     return {
       ok: true,
       wire: {
         version,
-        kdf: { algorithm: 'pbkdf2-sha256', iterations },
-        kdfKey: 'pbkdf2-sha256:' + iterations,
+        kdf,
+        kdfKey,
         saltHex: saltHex.toLowerCase(),
         salt: decode(saltHex),
         nonce: decode(nonceHex),
