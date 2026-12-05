@@ -37,7 +37,10 @@ function setBusy(form, input, busy) {
   if (form) {
     form.setAttribute('aria-busy', busy ? 'true' : 'false');
     const button = form.querySelector('.hbe-button');
-    if (button) button.disabled = !!busy;
+    if (button) {
+      button.setAttribute('aria-busy', busy ? 'true' : 'false');
+      button.disabled = !!busy;
+    }
   }
   if (input) input.disabled = !!busy;
 }

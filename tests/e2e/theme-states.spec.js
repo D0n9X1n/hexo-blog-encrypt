@@ -1,0 +1,133 @@
+'use strict';
+
+const { test, expect } = require('./fixtures');
+
+const labels = [
+  'Go',
+  'Open this password protected article '.repeat(5),
+  '解密按钮',
+  'افتح هذه المقالة المحمية بكلمة المرور',
+  '🔓📖🔑',
+];
+
+for (const [index, text] of [...labels, 'hidden'].entries()) {
+  test('real busy ' + index, async ({ page }) => {
+    test.setTimeout(90000);
+    const hidden = text === 'hidden';
+    const dark = index === 3;
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(hidden ? '/hidden-button-default/' : '/encrypted-default/');
+    await expect(page.locator('[data-kdf-iterations]')).toHaveAttribute('data-kdf-iterations', '32768');
+    await page.addStyleTag({
+      content: '.hbe-button{pointer-events:none}.hbe-button[aria-busy=true]::after{pointer-events:auto;animation-play-state:paused}',
+    });
+    await page.evaluate(
+      ({ text, index }) => {
+        document.documentElement.style.fontSize = '200%';
+        document.body.style.backgroundColor = index === 3 ? '#202A34' : 'white';
+        const form = document.querySelector('form');
+        const b = form.querySelector('button');
+        const t = b.firstElementChild;
+        const f = form.querySelector('input');
+        t.textContent = text;
+        form.dir = index === 3 ? 'rtl' : 'ltr';
+        window.oldControls = [form, f, b];
+        const header = document.querySelector('#hbeData').textContent.trim().slice(10, 26);
+        const observer = new MutationObserver(() => {
+          if (form.getAttribute('aria-busy') !== 'true') return;
+          observer.disconnect();
+          const s = getComputedStyle(b, '::after');
+          const bc = getComputedStyle(b);
+          const w = b.getBoundingClientRect();
+          const v = t.getBoundingClientRect();
+          const hit = (x, y) => document.elementFromPoint(x, y) === b;
+          const sw = parseFloat(s.width);
+          const sh = parseFloat(s.height);
+          const gap = parseFloat(bc.columnGap);
+          const left = form.dir === 'rtl' ? v.left - gap - sw : v.right + gap;
+          const centerError = Math.abs((Math.min(v.left, left) + Math.max(v.right, left + sw) - w.left - w.right) / 2);
+          const xs = [];
+          const ys = [];
+          for (let x = Math.ceil(w.left); x < w.right; x++) if (hit(x, (w.top + w.bottom) / 2)) xs.push(x);
+          if (xs.length) for (let y = Math.ceil(w.top); y < w.bottom; y++) if (hit((xs[0] + xs.at(-1)) / 2, y)) ys.push(y);
+          window.sample = {
+            header,
+            sw,
+            sh,
+            gap,
+            centerError,
+            align: bc.alignItems,
+            flags: [form, b].map((n) => n.getAttribute('aria-busy')),
+            disabled: [f.disabled, b.disabled],
+            field: [getComputedStyle(f).outlineStyle, getComputedStyle(f).outlineWidth, getComputedStyle(f).cursor],
+            count: b.children.length,
+            before: getComputedStyle(b, '::before').content,
+            generated: s.content,
+            ink: s.borderTopColor,
+            bg: bc.backgroundColor,
+            shrink: s.flexShrink,
+            position: s.position,
+            visible: bc.display !== 'none',
+            nowrap: bc.flexWrap,
+            wrapped: v.height > parseFloat(getComputedStyle(t).lineHeight) * 1.5,
+            span: xs.length,
+            dy: Math.abs((ys[0] + ys.at(-1) - v.top - v.bottom) / 2),
+            separate: form.dir === 'rtl' ? xs.at(-1) < v.left : xs[0] > v.right,
+            fit:
+              t.scrollWidth <= t.clientWidth + 1 &&
+              v.left >= w.left &&
+              v.right <= w.right &&
+              v.top >= w.top &&
+              v.bottom <= w.bottom &&
+              w.left >= 0 &&
+              w.right <= innerWidth,
+          };
+        });
+        observer.observe(form, { attributes: true, attributeFilter: ['aria-busy'] });
+      },
+      { text, index },
+    );
+    const input = page.locator('#hbePass');
+    await input.fill(hidden ? 'hello' : 'wrong');
+    await input.press('Enter');
+    await page.waitForFunction(() => !!window.sample);
+    const s = await page.evaluate(() => window.sample);
+    expect(s.header.slice(0, 2)).toBe('03');
+    expect(s.header.slice(6)).toBe('0f00080003');
+    expect(s.flags).toEqual(['true', 'true']);
+    expect(s.disabled).toEqual([true, true]);
+    expect(s.field).toEqual(['double', '3px', 'progress']);
+    expect(s.visible).toBe(!hidden);
+    if (!hidden) {
+      expect(s.count).toBe(1);
+      expect(s.before).toMatch(/^(none|normal)$/);
+      expect(s.generated).toBe('""');
+      expect([s.shrink, s.position, s.nowrap]).toEqual(['0', 'static', 'nowrap']);
+      expect(s.ink).toBe(dark ? 'rgb(32, 42, 52)' : 'rgb(252, 253, 254)');
+      expect(s.bg).toBe(dark ? 'rgb(156, 201, 245)' : 'rgb(40, 88, 138)');
+      if (index === 1) expect(s.wrapped).toBe(true);
+      expect(s.align).toBe('center');
+      expect(s.sw).toBeGreaterThan(8);
+      expect(s.sh).toBe(s.sw);
+      expect(s.gap).toBeGreaterThan(0);
+      expect(s.centerError).toBeLessThanOrEqual(1);
+      expect(Math.abs(s.span - s.sw)).toBeLessThanOrEqual(2);
+      expect(s.dy).toBeLessThanOrEqual(1.5);
+      expect(s.separate && s.fit).toBe(true);
+      await expect(page.getByRole('alert')).toHaveText('Oh, this is an invalid password. Check and try again, please.');
+      await expect(input).toBeEnabled();
+      await expect(page.locator('.hbe-button')).toBeEnabled();
+      for (const sel of ['form', '.hbe-button']) await expect(page.locator(sel)).toHaveAttribute('aria-busy', 'false');
+      await input.fill('hello');
+      await input.press('Enter');
+    }
+    await expect(page.locator('.hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
+    expect(
+      await page.evaluate(() => {
+        const [f, i, b] = window.oldControls;
+        return [f.ariaBusy ?? f.getAttribute('aria-busy'), b.getAttribute('aria-busy'), i.disabled, b.disabled];
+      }),
+    ).toEqual(['false', 'false', false, false]);
+  });
+}

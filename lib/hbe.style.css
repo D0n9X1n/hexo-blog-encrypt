@@ -156,6 +156,11 @@
 }
 
 .hbe-button {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
   margin-block-start: 1rem;
   justify-self: center;
 }
@@ -335,4 +340,46 @@
 
 .hbe-input:is(:focus-within, .hbe-input--filled) input:not(:disabled) {
   border-color: var(--hbe-accent);
+}
+
+.hbe-button-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.hbe-button[aria-busy="true"] {
+  padding-inline: .625em;
+  cursor: progress;
+  opacity: 1;
+  color: var(--hbe-surface);
+  background: var(--hbe-accent);
+}
+
+.hbe-button[aria-busy="true"]::after {
+  content: '';
+  display: block;
+  flex: none;
+  width: .78em;
+  height: .78em;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: hbe-spin .8s linear infinite;
+}
+
+@keyframes hbe-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+form.hbe-form[aria-busy="true"] .hbe-input-field {
+  outline: 3px double var(--hbe-accent);
+  outline-offset: 3px;
+  cursor: progress;
+  opacity: 1;
+  color: var(--hbe-ink);
+  -webkit-text-fill-color: var(--hbe-ink);
 }
