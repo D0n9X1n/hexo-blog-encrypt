@@ -62,8 +62,8 @@ after(async () => {
   }
 });
 
-test('discovered theme list is non-empty', () => {
-  assert.ok(THEMES.length > 0, 'expected at least one theme under lib/hbe.*.html');
+test('discovers all eleven shipped themes', () => {
+  assert.deepEqual(THEMES, 'blink card default flip minimal shrink surge terminal up wave xray'.split(' '));
 });
 
 for (const theme of THEMES) {
@@ -75,6 +75,17 @@ for (const theme of THEMES) {
     assert.equal(post.encrypt, true, `post for theme '${theme}' must be flagged as encrypted`);
 
     const content = String(post.content || '');
+    assert.ok(content.includes(`hbe-input-label-content-${theme}">${configuredMessage}</span>`));
+    assert.match(content, /<span class="hbe hbe-button-text">Decrypt<\/span>/);
+    for (const a of ['wpm', 'whm']) {
+      assert.ok(content.includes(`data-${a}="Oh, this is an invalid password. Check and try again, please."`));
+    }
+    assert.match(content, /data-hbe-format="5"/);
+    assert.match(content, /data-kdf-iterations="32768"/);
+    assert.match(content, /data-auto-save="false"/);
+    assert.match(content, /data-salt="[a-f0-9]{64}"/);
+    assert.match(content, /data-nonce="[a-f0-9]{24}"/);
+    assert.match(content, /type="hbeData">\s*[a-f0-9]+\s*<\/script>/);
     assert.ok(content.length > 0, `post content for theme '${theme}' must not be empty`);
 
     // Criterion 8: all 7 placeholder substitutions complete.
