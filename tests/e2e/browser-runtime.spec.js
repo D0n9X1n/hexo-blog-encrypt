@@ -639,3 +639,67 @@ for (const kind of ['omitted', 'null', 'empty', 'literal', 'abort']) {
     expect(await savedKeys(page)).toEqual(kind === 'abort' ? [id] : []);
   });
 }
+
+for (const kind of ['descendant', 'article', 'string', 'detached', 'invalid', 'shadow', 'outside', 'document', 'foreign', 'text']) {
+  test(`forget target: ${kind}`, async ({ page }) => {
+    await recordDecryptEvents(page);
+    await page.goto(MULTI);
+    const alpha = post(page, ALPHA.slug);
+    const bravo = post(page, BRAVO.slug);
+    await bravo.locator('[data-hbe-format]').evaluate(el => { window.lockedBravo = el; });
+    for (const [article, p] of [[alpha, ALPHA], [bravo, BRAVO]]) {
+      await unlock(page, article.locator('input[type="password"]'), p.password);
+      await expect(article).toContainText(p.secret);
+    }
+    const both = [MULTI, MULTI + '#1'];
+    await expect.poll(() => savedKeys(page)).toEqual(both);
+
+    const result = await page.evaluate(kind => {
+      const article = document.querySelector('article[data-slug="multi-post-bravo"]');
+      const forget = window.hexoBlogEncrypt.forget;
+      switch (kind) {
+        case 'article': return forget(article);
+        case 'descendant': return forget(article.querySelector('.hbe-decrypted-content p'));
+        case 'text': {
+          const text = document.createTextNode('probe');
+          article.querySelector('.hbe-decrypted-content').append(text);
+          return forget(text);
+        }
+        case 'string': return forget('/multi-posts/#1');
+        case 'invalid': return forget({ nodeType: 1, isConnected: true, closest: () => article.querySelector('#hexo-blog-encrypt') });
+        case 'detached':
+          if (window.lockedBravo.isConnected) throw Error('expected detached Bravo');
+          return forget(window.lockedBravo);
+        case 'shadow': {
+          const host = document.body.appendChild(document.createElement('div'));
+          const el = document.createElement('div');
+          el.className = 'hbe-container';
+          host.attachShadow({ mode: 'open' }).append(el);
+          return forget(el);
+        }
+        case 'document':
+          document.querySelectorAll('#hexo-blog-encrypt').forEach(el => el.remove());
+          return forget(document);
+        case 'foreign': {
+          const frame = document.body.appendChild(document.createElement('iframe'));
+          return forget(frame.contentDocument.body);
+        }
+        default: return forget(document.head);
+      }
+    }, kind);
+    const rejected = ['detached', 'invalid', 'shadow'].includes(kind);
+    const base = ['outside', 'document', 'foreign', 'text'].includes(kind);
+    expect(result).toBe(!rejected);
+    expect(await savedKeys(page)).toEqual(rejected ? both : base ? [both[1]] : [MULTI]);
+
+    await page.reload();
+    for (const [article, p, cached] of [[alpha, ALPHA, !base], [bravo, BRAVO, rejected || base]]) {
+      if (cached) {
+        await expect(article).toContainText(p.secret);
+        await expect.poll(() => events(page)).toContainEqual({ mode: 'cached', slug: p.slug, connected: true });
+      } else {
+        await expect(article.locator('input[type="password"]')).toBeVisible();
+      }
+    }
+  });
+}

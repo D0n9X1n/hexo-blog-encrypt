@@ -69,7 +69,14 @@ function storageId(index = 0) {
 function forget(target) {
   if (target == null || target === '') return storage.clear(storageId());
   if (typeof target === 'string') return storage.clear(target);
-  return Promise.resolve(false);
+  // Use the native getter to accept nodes from other realms but not lookalikes.
+  try {
+    if (!Object.getOwnPropertyDescriptor(Node.prototype, 'isConnected').get.call(target)) return Promise.resolve(false);
+  } catch (_error) { return Promise.resolve(false); }
+  const wrapper = (target.closest && target.closest(WRAPPER)) || (target.querySelector && target.querySelector(WRAPPER));
+  if (!wrapper) return storage.clear(storageId());
+  const index = wrapperIndex(wrapper);
+  return index < 0 ? Promise.resolve(false) : storage.clear(storageId(index));
 }
 
 function setup(el) {
