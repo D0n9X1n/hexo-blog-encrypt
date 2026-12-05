@@ -374,28 +374,11 @@ test.describe('saved keys (#248)', () => {
   }
 
   test('"Forget saved key" appears after a cached decrypt and clears the entry', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
-    await page.addInitScript(() => {
-      const resize = () => { document.documentElement.style.fontSize = '200%'; };
-      if (document.documentElement) resize();
-      else document.addEventListener('DOMContentLoaded', resize, { once: true });
-    });
-    await page.goto('/autosave-default/');
-    await unlock(page, page.locator('#hbePass'), 'hello');
-    await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
-    const forget = page.getByRole('button', { name: 'Forget saved key' });
-    // Not offered after typing the password.
-    await expect(forget).toHaveCount(0);
-    await expect.poll(() => savedKeys(page)).toEqual([autosave]);
-
-    await page.reload();
-    await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
-    await expect(forget).toBeVisible();
-    await expect(page.locator('.hbe-forget + .hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
-    await page.keyboard.press('Tab');
     const ring = async (node) => {
       await expect(node).toBeFocused();
       expect(await node.evaluate((e) => e.matches(':focus-visible'))).toBe(true);
+      await expect(node).toHaveCSS('outline-color', 'rgb(40, 88, 138)');
+      await expect(node).toHaveCSS('outline-style', 'solid');
       await expect(node).toHaveCSS('outline-width', '3px');
       await expect(node).toHaveCSS('outline-offset', '3px');
       expect(
@@ -412,6 +395,34 @@ test.describe('saved keys (#248)', () => {
         }),
       ).toBe(true);
     };
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.addInitScript(() => {
+      const resize = () => { document.documentElement.style.fontSize = '200%'; };
+      if (document.documentElement) resize();
+      else document.addEventListener('DOMContentLoaded', resize, { once: true });
+    });
+    await page.goto('/autosave-default/');
+    await page.keyboard.press('Tab');
+    const input = page.locator('#hbePass');
+    await input.focus();
+    await ring(input);
+    await page.keyboard.press('Tab');
+    const submit = page.locator('.hbe-button');
+    await submit.focus();
+    await ring(submit);
+    await unlock(page, input, 'hello');
+    await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
+    const forget = page.getByRole('button', { name: 'Forget saved key' });
+    // Not offered after typing the password.
+    await expect(forget).toHaveCount(0);
+    await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+
+    await page.reload();
+    await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
+    await expect(forget).toBeVisible();
+    await expect(page.locator('.hbe-forget + .hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
+    await page.keyboard.press('Tab');
     await forget.focus();
     await ring(forget);
     await expect(forget).toHaveCSS('min-block-size', '88px');

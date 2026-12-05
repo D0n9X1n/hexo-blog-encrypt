@@ -118,6 +118,56 @@ for (const os of ['light', 'dark']) {
   });
 }
 
+test('earlier host CSS overrides inherited theme tokens', async ({ page }) => {
+  const keys = ['surface', 'ink', 'rule', 'accent', 'well', 'error', 'font', 'mono', 'radius'];
+  const defaults = [...palettes.light.map(hex => '#' + hex), 'inherit', 'ui-monospace, Menlo, Consolas, monospace', '3px'];
+  const host = ['#FAFAFA', '#121212', '#555555', '#345678', '#EEEEEE', '#AA0000', 'sans-serif', 'monospace', '12px'];
+  const declarations = keys.map((k, i) => `--hbe-${k}:${host[i]}`).join(';');
+  await page.route(/\/(autosave-default|encrypted-terminal)\/$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('<head>',
+      `<head><style>body{font-family:fantasy}.host{${declarations}}</style>`) });
+  });
+  await page.goto('/autosave-default/');
+  const declared = await page.evaluate(keys => {
+    const sheet = [...document.styleSheets].find(s => s.href && /\/css\/hbe\./.test(s.href));
+    const root = [...sheet.cssRules].find(r => r.style?.getPropertyValue('--hbe-font'));
+    return keys.map(k => root?.style.getPropertyValue('--hbe-' + k).trim());
+  }, keys);
+  expect(declared).toEqual(defaults);
+
+  for (const cached of [false, true]) {
+    const controls = cached ? ['.hbe-forget', '.hbe-forget-button'] : ['.hbe-container', '#hbePass', '.hbe-button'];
+    for (const sel of controls) await expect(page.locator(sel)).toHaveCSS('font-family', 'fantasy');
+    const root = page.locator('html');
+    for (const hook of ['', '.dark', '.dark-mode', 'data-theme=dark', 'data-theme=light', 'data-user-color-scheme=dark', 'data-user-color-scheme=light']) {
+      await root.evaluate((el, hook) => {
+        el.className = 'host';
+        el.removeAttribute('data-theme');
+        el.removeAttribute('data-user-color-scheme');
+        if (hook.startsWith('.')) el.classList.add(hook.slice(1));
+        else if (hook) el.setAttribute(...hook.split('='));
+      }, hook);
+      expect(await page.locator(controls[0]).evaluate((el, keys) =>
+        keys.map(k => getComputedStyle(el).getPropertyValue('--hbe-' + k).trim()), keys), hook).toEqual(host);
+    }
+    for (const sel of controls) await expect(page.locator(sel)).toHaveCSS('font-family', 'sans-serif');
+    const button = page.locator(controls.at(-1));
+    await expect(button).toHaveCSS('border-radius', '12px');
+    await expect(button).toHaveCSS('color', cached ? 'rgb(18, 18, 18)' : 'rgb(250, 250, 250)');
+    if (!cached) {
+      await expect(button).toHaveCSS('background-color', 'rgb(52, 86, 120)');
+      await page.locator('#hbePass').fill('hello');
+      await page.locator('#hbePass').press('Enter');
+      await expect.poll(async () => (await records(page)).length).toBe(1);
+      await page.reload();
+    }
+  }
+  await page.goto('/encrypted-terminal/');
+  await page.locator('html').evaluate(el => { el.className = 'host'; });
+  await expect(page.locator('#hbePass')).toHaveCSS('font-family', 'monospace');
+});
+
 for (const action of ['Decrypt', 'Forget saved key']) {
   test('enabled pointer hover: ' + action, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
@@ -143,7 +193,24 @@ for (const action of ['Decrypt', 'Forget saved key']) {
 
     await page.mouse.move(0, 0);
     await page.emulateMedia({ forcedColors: 'active' });
-    const system = await button.evaluate(b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]);
+    const system = await button.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'forced-color-adjust:none;color:ButtonText;background:ButtonFace;outline:3px solid Highlight';
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const colors = [style.color, style.backgroundColor, style.outlineColor];
+      probe.remove();
+      return colors;
+    });
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      await expect(button).toHaveCSS(`border-${side}-style`, 'solid');
+      await expect(button).toHaveCSS(`border-${side}-width`, '1px');
+      await expect(button).toHaveCSS(`border-${side}-color`, system[0]);
+    }
+    await expect(button).toHaveCSS('outline-color', system[2]);
+    await expect(button).toHaveCSS('outline-style', 'solid');
+    await expect(button).toHaveCSS('outline-width', '3px');
+    await expect(button).toHaveCSS('outline-offset', '3px');
     await button.hover();
     await expect(button).toHaveCSS('color', system[0]);
     await expect(button).toHaveCSS('background-color', system[1]);

@@ -33,6 +33,19 @@ for (const [index, text] of [...labels, 'hidden'].entries()) {
         t.textContent = text;
         form.dir = index === 3 ? 'rtl' : 'ltr';
         window.oldControls = [form, f, b];
+        document.body.style.margin = '0';
+        const host = document.createElement('article');
+        if (index === 2) host.style.cssText = 'width: 280px; margin: auto; overflow: hidden';
+        document.body.append(host);
+        host.append(form.closest('.hbe-container'));
+        const outlineFits = () => {
+          const { left, right } = f.getBoundingClientRect();
+          const bounds = host.getBoundingClientRect();
+          const style = getComputedStyle(f);
+          const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return extent === 6 && left - extent >= bounds.left && right + extent <= bounds.right;
+        };
+        f.addEventListener('focus', () => { window.focusFits = f.matches(':focus-visible') && outlineFits(); }, { once: true });
         const header = document.querySelector('#hbeData').textContent.trim().slice(10, 26);
         const observer = new MutationObserver(() => {
           if (form.getAttribute('aria-busy') !== 'true') return;
@@ -53,6 +66,7 @@ for (const [index, text] of [...labels, 'hidden'].entries()) {
           if (xs.length) for (let y = Math.ceil(w.top); y < w.bottom; y++) if (hit((xs[0] + xs.at(-1)) / 2, y)) ys.push(y);
           window.sample = {
             header,
+            outlinesFit: [window.focusFits, outlineFits()],
             sw,
             sh,
             gap,
@@ -89,6 +103,8 @@ for (const [index, text] of [...labels, 'hidden'].entries()) {
       { text, index },
     );
     const input = page.locator('#hbePass');
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
     await input.fill(hidden ? 'hello' : 'wrong');
     await input.press('Enter');
     await page.waitForFunction(() => !!window.sample);
@@ -98,6 +114,7 @@ for (const [index, text] of [...labels, 'hidden'].entries()) {
     expect(s.flags).toEqual(['true', 'true']);
     expect(s.disabled).toEqual([true, true]);
     expect(s.field).toEqual(['double', '3px', 'progress']);
+    expect(s.outlinesFit).toEqual([true, true]);
     expect(s.visible).toBe(!hidden);
     if (!hidden) {
       expect(s.count).toBe(1);
@@ -145,6 +162,8 @@ for (const name of discoverThemes()) {
       f.form.querySelector('button').disabled = true;
     });
     await expect(input).toHaveCSS('border-bottom-style', 'dashed');
+    await expect(input).toHaveCSS('border-bottom-color', 'rgb(103, 118, 132)');
+    expect(parseFloat(await input.evaluate(f => getComputedStyle(f).borderBottomWidth))).toBeGreaterThan(0);
     await expect(input).toHaveCSS('border-top-style', ['default', 'up', 'minimal', 'terminal', 'shrink'].includes(name) ? 'none' : 'dashed');
     for (const [k, v] of [
       ['color', 'rgb(32, 42, 52)'],
@@ -176,13 +195,15 @@ for (const name of discoverThemes()) {
       const reduce = '(prefers-reduced-motion:reduce)';
       const forced = '(forced-colors:active)';
       return {
+        important: rules.filter(r => r.selectorText?.includes('.hbe-input-field') && r.selectorText.includes(':disabled'))
+          .flatMap(r => [...r.style].filter(k => r.style.getPropertyPriority(k) === 'important')),
         reduce: matchMedia(reduce).matches,
         forced: matchMedia(forced).matches,
         motionCSS: has(reduce, '::after', 'animation-name', 'none'),
         systemCSS: has(forced, '.hbe-graphic', 'display', 'none') && has(forced, '::after', 'border-inline-end-color', 'transparent'),
       };
     });
-    expect(capabilities).toEqual({ reduce: true, forced: true, motionCSS: true, systemCSS: true });
+    expect(capabilities).toEqual({ important: [], reduce: true, forced: true, motionCSS: true, systemCSS: true });
     const m = await page.evaluate(() => {
       const q = (s) => document.querySelector(s);
       const f = q('input');
@@ -199,8 +220,17 @@ for (const name of discoverThemes()) {
         el.remove();
         return c;
       };
+      const borders = e => ['Top', 'Right', 'Bottom', 'Left'].map(side => {
+        const style = s(e);
+        return [style[`border${side}Color`], style[`border${side}Style`], parseFloat(style[`border${side}Width`]) > 0];
+      });
       f.focus();
-      const focus = [s(f).outlineColor, s(f).outlineWidth, s(f).outlineOffset, s(f).borderBottomColor];
+      const focus = [s(f).outlineColor, s(f).outlineWidth, s(f).outlineOffset, s(f).outlineStyle];
+      const enabledField = borders(f);
+      f.disabled = b.disabled = true;
+      const idleField = borders(f);
+      const idleButton = borders(b);
+      f.disabled = b.disabled = false;
       f.value = 'dots';
       f.dispatchEvent(new Event('input'));
       f.form.setAttribute('aria-busy', 'true');
@@ -210,7 +240,9 @@ for (const name of discoverThemes()) {
       return {
         active: matchMedia('(forced-colors:active)').matches,
         focus,
-        expected: [system('Highlight'), '3px', '3px', system('FieldText')],
+        expected: [system('Highlight'), '3px', '3px', 'solid'],
+        enabledField, idleField, idleButton,
+        fieldText: system('FieldText'),
         wash: s(x, '::before').display,
         motion: [s(l).animationName, s(l).transform, s(x, '::before').transitionDuration, g ? s(g.firstElementChild).animationName : 'none', spin.animationName],
         cue: [s(f).outlineStyle, s(f).outlineColor, spin.content, spin.borderTopColor, spin.borderInlineEndColor],
@@ -220,6 +252,8 @@ for (const name of discoverThemes()) {
     });
     expect(m.active).toBe(true);
     expect(m.focus).toEqual(m.expected);
+    for (const sides of [m.enabledField, m.idleField]) expect(sides).toEqual(Array(4).fill([m.fieldText, 'solid', true]));
+    expect(m.idleButton).toEqual(Array(4).fill([m.fieldText, 'dashed', true]));
     expect(m.motion).toEqual(['none', 'none', '0s', 'none', 'none']);
     expect(m.cue).toEqual(['double', m.sys[0], '""', m.sys[1], 'rgba(0, 0, 0, 0)']);
     expect(m.svg).toBe('none');

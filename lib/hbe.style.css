@@ -61,6 +61,7 @@
   min-inline-size: 0;
   margin-inline: auto;
   padding-block: .75rem;
+  padding-inline: 6px;
   background: transparent;
 }
 

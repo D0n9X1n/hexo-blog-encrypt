@@ -22,6 +22,7 @@ for (const theme of discoverThemes()) {
       await page.setViewportSize({ width, height: 900 });
       for (const scale of [1, 2]) {
         const result = await page.evaluate((scale) => {
+          document.body.style.margin = '0';
           document.documentElement.style.fontSize = 100 * scale + '%';
           const q = (s) => document.querySelector(s);
           const f = q('input');
@@ -46,6 +47,7 @@ for (const theme of discoverThemes()) {
             const s = getComputedStyle(f);
             rows.push({
               field: a.height,
+              focusFits: state !== 'focused' || (a.left >= 6 && a.right + 6 <= innerWidth),
               width: a.width,
               label: p.bottom <= a.top + 1,
               start: getComputedStyle(l).textAlign,
@@ -84,6 +86,7 @@ for (const theme of discoverThemes()) {
         expect(result.sizes).toEqual([17, 17, 16, 15].map((n) => n * scale));
         expect(result.empty).toEqual(Array(9).fill(0));
         for (const [i, r] of result.rows.entries()) {
+          expect(r.focusFits).toBe(true);
           expect(r.field).toBe(46 * scale);
           expect(r.width).toBeLessThanOrEqual(544 * scale);
           expect(r.label && r.below && r.fit && r.visible).toBe(true);
