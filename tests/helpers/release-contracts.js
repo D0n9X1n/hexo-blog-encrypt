@@ -30,6 +30,40 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     });
   }
 
+  const workflowDir = path.join(repoRoot, '.github', 'workflows');
+  const workflowFiles = fs.readdirSync(workflowDir).filter(name => /\.ya?ml$/.test(name));
+  const workflow = name => load(read(path.join(workflowDir, name)));
+
+  test('every parsed action has a full commit pin and an adjacent major-version comment', () => {
+    for (const name of workflowFiles) {
+      const uses = Object.values(workflow(name).jobs)
+        .flatMap(job => [job, ...(job.steps || [])]).filter(step => step.uses).map(step => step.uses);
+      const annotated = [...read(path.join(workflowDir, name)).matchAll(/^\s*(?:-\s+)?uses:\s+(\S+@[a-f0-9]{40})\s+# v\d+\s*$/gm)];
+      assert.deepEqual(annotated.map(m => m[1]).sort(), uses.sort(), name);
+    }
+  });
+
+  test('registry and CI jobs retain only their required permissions', () => {
+    const permissions = (w, job) => w.jobs[job].permissions || w.permissions;
+    const ci = workflow('test.yml');
+    assert.deepEqual(ci.permissions, { contents: 'read' });
+    for (const job of Object.keys(ci.jobs)) assert.deepEqual(permissions(ci, job), ci.permissions);
+    const release = workflow('release.yml');
+    assert.deepEqual(permissions(release, 'publish'), { contents: 'read', 'id-token': 'write' });
+    assert.deepEqual(permissions(release, 'github-release'), { contents: 'write', issues: 'read', 'pull-requests': 'read' });
+    assert.equal(release.jobs['github-release'].needs, 'publish');
+    assert.equal(release.jobs['github-release'].if, undefined, 'must require a successful publish');
+    const mirror = workflow('publish-gh-packages.yml');
+    assert.deepEqual(permissions(mirror, 'publish'), { contents: 'read', 'id-token': 'write', packages: 'write' });
+    const wiki = workflow('publish-wiki.yml');
+    assert.deepEqual(wiki.permissions, { contents: 'read' });
+    assert.deepEqual(permissions(wiki, 'publish'), { contents: 'write' });
+    const pages = workflow('deploy-demo.yml');
+    for (const job of ['build', 'deploy']) {
+      assert.deepEqual(permissions(pages, job), { contents: 'read', pages: 'write', 'id-token': 'write' });
+    }
+  });
+
   test('weekly root updates cover npm and GitHub Actions', () => {
     const config = load(source('.github', 'dependabot.yml'));
     assert.equal(config.version, 2);
