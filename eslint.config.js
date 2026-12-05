@@ -53,6 +53,10 @@ module.exports = [
     },
   },
   {
+    files: ['src/browser/main.js', 'src/browser/ui.js', 'src/browser/dom.js'],
+    languageOptions: { sourceType: 'module' },
+  },
+  {
     // Server runtime, build scripts and the Hexo entry point: Node only.
     // globals.node includes structuredClone (Node >= 17).
     files: ['src/server/**/*.js', 'build/**/*.js', 'index.js', 'eslint.config.js'],

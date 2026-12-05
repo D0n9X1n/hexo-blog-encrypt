@@ -66,8 +66,41 @@ function mix(src, dst, x, t) {
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 0));
 
+// No reservation survives this checkpoint. A synchronous frame is not a task.
+async function waitFrame() {
+  let frame, timer, fired = false, expired = false, registered = false;
+  try {
+    return await new Promise(resolve => {
+      frame = requestAnimationFrame(() => { fired = true; resolve(registered); });
+      registered = true;
+      if (!fired) timer = setTimeout(() => { expired = true; resolve(false); }, 32);
+    });
+  } finally {
+    try { if (!fired && frame !== undefined) cancelAnimationFrame(frame); } catch { /* Already settling. */ }
+    try { if (!expired && timer !== undefined) clearTimeout(timer); } catch { /* Already settling. */ }
+  }
+}
+
 // Internal primitive: callers must validate wire costs before allocating.
-async function scrypt(password, salt, N, r, p, len, checkpoint = pause) {
+async function scrypt(password, salt, N, r, p, len, checkpoint) {
+  let deadline = 0;
+  if (checkpoint === undefined) checkpoint = async () => {
+    try {
+      if (document.hidden) return pause();
+      if (typeof globalThis.scheduler.yield === 'function' && typeof cancelAnimationFrame === 'function') {
+        const now = performance.now();
+        if (now >= deadline) {
+          if (await waitFrame()) { deadline = performance.now() + 12; return; }
+          if (document.hidden) return; // The watchdog delivered a real task; recheck next time.
+        } else {
+          const task = globalThis.scheduler.yield();
+          if (task && typeof task.then === 'function') { await task; return; }
+        }
+      }
+    } catch { /* Missing or failed platform API: use timers for this job. */ }
+    checkpoint = pause;
+    await pause();
+  };
   const owned = [];
   const own = array => { owned.push(array); return array; };
   try {

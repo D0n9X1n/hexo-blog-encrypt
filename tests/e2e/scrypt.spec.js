@@ -2,6 +2,7 @@
 
 const { test, expect } = require('./fixtures');
 const { installProbe } = require('../helpers/browser-probe');
+const { scryptSync } = require('node:crypto');
 const vectors = require('../fixtures/rfc7914.json');
 
 test.beforeEach(async ({ page }) => {
@@ -19,8 +20,9 @@ for (const row of vectors) {
   });
 }
 
-test('the default ROMix scheduler lets a real timer run at every yield', async ({ page }) => {
+test('ROMix without native scheduler lets a real timer run at every yield', async ({ page }) => {
   const timing = await page.evaluate(async () => {
+    Object.defineProperty(window, 'scheduler', { configurable: true, value: undefined });
     const timer = window.setTimeout.bind(window);
     let slices = 0, beats = 0, done = false;
     try {
@@ -41,6 +43,33 @@ test('the default ROMix scheduler lets a real timer run at every yield', async (
   });
   expect(timing).toEqual([16, 16]);
 });
+
+for (const [N, p, turns] of [[16384, 1, 16], [32768, 3, 96]]) {
+  test(`an independent timer and frame run inside ${turns} ROMix checkpoints`, async ({ page }) => {
+    const state = await page.evaluate(async ([N, p]) => {
+      const timer = window.setTimeout.bind(window), frame = window.requestAnimationFrame.bind(window);
+      let checkpoints = 0, tick = 0, paint = 0, frames = 0;
+      function note() {
+        if (++checkpoints === 1) {
+          timer(() => { tick = checkpoints; }, 0);
+          frame(() => { paint = checkpoints; });
+        }
+      }
+      // Observe only the task selected for a checkpoint, not its watchdog.
+      window.setTimeout = (fn, ms, ...args) => { if (!ms) note(); return timer(fn, ms, ...args); };
+      window.requestAnimationFrame = fn => { note(); frames++; return frame(fn); };
+      const native = window.scheduler?.yield?.bind(window.scheduler);
+      if (native) window.scheduler.yield = () => { note(); return native(); };
+      const bytes = await window.SP1Probe.scrypt(Uint8Array.of(1), Uint8Array.of(2), N, 8, p, 32);
+      return { checkpoints, tick, paint, frames, native: !!native, bytes: [...bytes] };
+    }, [N, p]);
+    expect(state.checkpoints).toBe(turns);
+    for (const beat of [state.tick, state.paint]) { expect(beat).toBeGreaterThan(0); expect(beat).toBeLessThan(turns); }
+    expect(state.frames > 0).toBe(state.native);
+    expect(Buffer.from(state.bytes)).toEqual(scryptSync(Uint8Array.of(1), Uint8Array.of(2), 32,
+      { N, r: 8, p, maxmem: 64 * 2 ** 20 }));
+  });
+}
 
 for (const fail of [false, true]) {
   test(`all five live scratch arrays are wiped on ${fail ? 'rejection' : 'success'}`, async ({ page }) => {

@@ -14,6 +14,8 @@ esbuild.build({
   format: 'iife',
   target: 'es2018',
   minify: true,
+  charset: 'utf8',
+  banner: { js: '﻿' }, // Keep literal UI strings UTF-8 on legacy-encoded pages.
   sourcemap: true,
   legalComments: 'none',
   logLevel: 'info',

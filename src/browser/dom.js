@@ -96,7 +96,7 @@ async function swapInDecryptedDOM(mainElement, plaintextHTML) {
   return decrypted;
 }
 
-module.exports = {
+export {
   getExecutableScript,
   convertHTMLToElement,
   swapInDecryptedDOM,
