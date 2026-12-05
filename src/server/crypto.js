@@ -2,18 +2,15 @@
 
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const { frameLength, checkKdf } = require('./format');
+const { frameLength, checkKdf, headerFor } = require('./format');
+const { DEFAULTS } = require('./config');
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const scryptAsync = promisify(crypto.scrypt);
 
-const DEFAULT_ITERATIONS = 250000;
 const SALT_BYTES = 32;
 const NONCE_BYTES = 12;
 const KEY_BYTES = 32;
-const TAG_BYTES = 16;
-const HASH = 'sha256';
-const CIPHER = 'aes-256-gcm';
 
 function makeFrame(text) {
   const n = Buffer.byteLength(text, 'utf8');
@@ -38,70 +35,38 @@ async function deriveIKM(password, salt, kdf) {
   }
 }
 
-function deriveKey(password, salt, iterations) {
-  const passwordBuf = typeof password === 'string'
-    ? Buffer.from(password, 'utf8')
-    : Buffer.from(String(password), 'utf8');
-  // Async PBKDF2 (#252): runs on the libuv thread pool so a multi-post build
-  // does not block the event loop for each derivation.
-  return pbkdf2(passwordBuf, salt, iterations, KEY_BYTES, HASH);
-}
-
-async function encrypt(plaintext, password, opts) {
-  const iterations = (opts && Number.isInteger(opts.iterations) && opts.iterations > 0)
-    ? opts.iterations
-    : DEFAULT_ITERATIONS;
-  let salt;
-  if (opts && opts.salt !== undefined) {
-    if (!Buffer.isBuffer(opts.salt) || opts.salt.length !== SALT_BYTES) {
-      throw new Error('salt must be a 32-byte Buffer');
-    }
-    salt = Buffer.from(opts.salt);
-  } else {
-    salt = crypto.randomBytes(SALT_BYTES);
+function seal(frame, ikm, header, salt, nonce) {
+  const aad = Buffer.concat([header, salt, nonce]);
+  const expand = label => Buffer.from(crypto.hkdfSync('sha256', ikm, aad, `hexo-blog-encrypt:v5:${label}`, KEY_BYTES));
+  const key = expand('enc');
+  try {
+    const commitment = expand('cmt');
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce);
+    cipher.setAAD(Buffer.concat([aad, commitment]));
+    return Buffer.concat([header, commitment, cipher.update(frame), cipher.final(), cipher.getAuthTag()]);
+  } finally {
+    key.fill(0);
   }
-  const nonce = crypto.randomBytes(NONCE_BYTES);
-  const dk = await deriveKey(password, salt, iterations);
-  const cipher = crypto.createCipheriv(CIPHER, dk, nonce);
-  const enc = Buffer.concat([
-    cipher.update(Buffer.from(String(plaintext), 'utf8')),
-    cipher.final(),
-  ]);
-  const tag = cipher.getAuthTag();
-  const ciphertext = Buffer.concat([enc, tag]);
-  return { salt, nonce, ciphertext };
 }
 
-async function decrypt(salt, nonce, ciphertext, password, opts) {
-  const iterations = (opts && Number.isInteger(opts.iterations) && opts.iterations > 0)
-    ? opts.iterations
-    : DEFAULT_ITERATIONS;
+async function encrypt(plaintext, password, { kdf = DEFAULTS.kdf, salt = crypto.randomBytes(SALT_BYTES) } = {}) {
   if (!Buffer.isBuffer(salt) || salt.length !== SALT_BYTES) {
     throw new Error('salt must be a 32-byte Buffer');
   }
-  if (!Buffer.isBuffer(nonce) || nonce.length !== NONCE_BYTES) {
-    throw new Error('nonce must be a 12-byte Buffer');
+  salt = Buffer.from(salt);
+  const header = headerFor(kdf);
+  const nonce = crypto.randomBytes(NONCE_BYTES);
+  const frame = makeFrame(String(plaintext));
+  try {
+    const ikm = await deriveIKM(password, salt, kdf);
+    try {
+      return { salt, nonce, ciphertext: seal(frame, ikm, header, salt, nonce) };
+    } finally {
+      ikm.fill(0);
+    }
+  } finally {
+    frame.fill(0);
   }
-  if (!Buffer.isBuffer(ciphertext) || ciphertext.length < TAG_BYTES) {
-    throw new Error('ciphertext must be a Buffer of length ≥ 16');
-  }
-  const dk = await deriveKey(password, salt, iterations);
-  const enc = ciphertext.slice(0, ciphertext.length - TAG_BYTES);
-  const tag = ciphertext.slice(ciphertext.length - TAG_BYTES);
-  const decipher = crypto.createDecipheriv(CIPHER, dk, nonce);
-  decipher.setAuthTag(tag);
-  const out = Buffer.concat([decipher.update(enc), decipher.final()]);
-  return out.toString('utf8');
 }
 
-module.exports = {
-  makeFrame,
-  deriveIKM,
-  encrypt,
-  decrypt,
-  DEFAULT_ITERATIONS,
-  SALT_BYTES,
-  NONCE_BYTES,
-  KEY_BYTES,
-  TAG_BYTES,
-};
+module.exports = { encrypt, seal, makeFrame, deriveIKM };

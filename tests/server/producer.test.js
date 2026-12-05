@@ -2,18 +2,44 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { deriveIKM, makeFrame } = require('../../src/server/crypto');
+const crypto = require('node:crypto');
+const { deriveIKM, makeFrame, seal } = require('../../src/server/crypto');
 const { readHeader } = require('../../src/server/format');
 const vectors = require('../fixtures/sp1-vectors.json');
 
 for (const v of vectors) {
-  const kdf = readHeader(Buffer.from(v.header, 'hex'));
+  const header = Buffer.from(v.header, 'hex');
+  const kdf = readHeader(header);
   test(`producer matches the ${kdf.algorithm} IKM and frame vector`, async () => {
     const password = Buffer.from(v.password, 'hex').toString('utf8');
     const salt = Buffer.from(v.salt, 'hex');
     assert.deepEqual(await deriveIKM(password, salt, kdf), Buffer.from(v.ikm, 'hex'));
     const plain = Buffer.from(v.plain, 'hex').toString('utf8');
     assert.equal(makeFrame(plain).toString('hex'), v.frame);
+  });
+
+  test(`seal authenticates the full ${kdf.algorithm} transcript`, () => {
+    const salt = Buffer.from(v.salt, 'hex');
+    const nonce = Buffer.from(v.nonce, 'hex');
+    const ikm = Buffer.from(v.ikm, 'hex');
+    const frame = Buffer.from(v.frame, 'hex');
+    const envelope = seal(frame, ikm, header, salt, nonce);
+    assert.deepEqual(envelope, Buffer.from(v.envelope, 'hex'));
+
+    const aad = Buffer.from(v.aad, 'hex');
+    const key = Buffer.from(crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:enc', 32));
+    const commitment = Buffer.from(crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:cmt', 32));
+    assert.equal(key.toString('hex'), v.encKey);
+    assert.equal(commitment.toString('hex'), v.commitment);
+
+    function open(auth) {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
+      decipher.setAAD(auth);
+      decipher.setAuthTag(envelope.subarray(-16));
+      return Buffer.concat([decipher.update(envelope.subarray(48, -16)), decipher.final()]);
+    }
+    assert.deepEqual(open(Buffer.from(v.auth, 'hex')), frame);
+    assert.throws(() => open(aad));
   });
 }
 
