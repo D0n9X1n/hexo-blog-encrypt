@@ -200,6 +200,14 @@
   padding: .5rem .75rem;
 }
 
+@media (hover: hover) {
+  :is(.hbe-button, .hbe-forget-button):where(:enabled:hover:not([aria-busy="true"])) {
+    text-decoration: underline;
+    background: var(--hbe-ink);
+    color: var(--hbe-surface);
+  }
+}
+
 :is(.hbe-input-field-minimal, .hbe-input-field-default, .hbe-input-field-shrink, .hbe-input-field-up, .hbe-input-field-terminal) {
   border: 0;
   border-block-end: 2px solid var(--hbe-rule);

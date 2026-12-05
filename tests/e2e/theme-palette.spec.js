@@ -117,3 +117,50 @@ for (const os of ['light', 'dark']) {
     await inspect(true);
   });
 }
+
+for (const action of ['Decrypt', 'Forget saved key']) {
+  test('enabled pointer hover: ' + action, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/autosave-default/');
+    const input = page.locator('#hbePass');
+    await input.fill('hello');
+    if (action === 'Forget saved key') {
+      await input.press('Enter');
+      await expect.poll(async () => (await records(page)).length).toBe(1);
+      await page.reload();
+    }
+
+    const button = page.getByRole('button', { name: action, exact: true });
+    await page.keyboard.press('Tab');
+    await button.focus();
+    await expect(button).toHaveCSS('text-decoration-line', 'none');
+    await button.hover();
+    await expect(button).toHaveCSS('text-decoration-line', 'underline');
+    await expect(button).toHaveCSS('background-color', 'rgb(32, 42, 52)');
+    await expect(button).toHaveCSS('color', 'rgb(252, 253, 254)');
+    await expect(button).toHaveCSS('outline-width', '3px');
+    await expect(button).toHaveCSS('outline-offset', '3px');
+
+    await page.mouse.move(0, 0);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const system = await button.evaluate(b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]);
+    await button.hover();
+    await expect(button).toHaveCSS('color', system[0]);
+    await expect(button).toHaveCSS('background-color', system[1]);
+    await page.emulateMedia({ forcedColors: 'none' });
+
+    // Sample the real disabled interval, before decrypt or key deletion finishes.
+    await button.evaluate(b => {
+      window.disabledHover = new Promise(resolve => {
+        const observer = new MutationObserver(() => {
+          if (!b.disabled) return;
+          observer.disconnect();
+          resolve(getComputedStyle(b).textDecorationLine);
+        });
+        observer.observe(b, { attributes: true, attributeFilter: ['disabled'] });
+      });
+    });
+    await button.click();
+    expect(await page.evaluate(() => window.disabledHover)).toBe('none');
+  });
+}
