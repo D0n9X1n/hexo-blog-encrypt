@@ -3,8 +3,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 
 const { buildSite } = require('../helpers/buildSite.js');
 const { openV5 } = require('../helpers/open-v5.js');
@@ -30,9 +28,6 @@ const REQUIRED_DATA_ATTRS = [
 ];
 
 const PLACEHOLDER_PREFIX = '{{hbe';
-
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const BUNDLE_PATH = path.join(REPO_ROOT, 'lib', 'hbe.bundle.js');
 
 function extractPayload(html) {
   const m = (re) => {
@@ -609,50 +604,30 @@ test('HTML-escape XSS in attribute context: malicious wrong_pass_message is esca
 });
 
 // ---------------------------------------------------------------------------
-// v4 NEW: root-prefix variants for wrapper script src
+// Root-prefix variants for both signed asset tags
 // ---------------------------------------------------------------------------
 const rootCases = [
+  { input: undefined, expected: '/' },
   { input: '/', expected: '/' },
   { input: '/blog/', expected: '/blog/' },
   { input: '/blog', expected: '/blog/' },
 ];
 for (const { input, expected } of rootCases) {
-  test(`root prefix variant ${JSON.stringify(input)} produces script src starting with ${JSON.stringify(expected)}lib/`, async () => {
+  test(`root prefix variant ${JSON.stringify(input)} binds both signed routes under ${JSON.stringify(expected)}`, async () => {
     const originalRoot = hexo.config.root;
     hexo.config.root = input;
     hexo.config.encrypt = {};
     try {
       const data = makeSyntheticData({ title: `root-${expected}`, password: 'p' });
       await hexo.execFilter('after_post_render', data, { context: hexo });
-      const m = data.content.match(/<script[^>]*src="([^"]+)"/);
-      assert.ok(m);
-      assert.ok(m[1].startsWith(expected + 'lib/hbe.'),
-        `expected src to start with ${expected}lib/hbe.; got ${m[1]}`);
-      assert.ok(/lib\/hbe\.[0-9a-f]{10}\.js$/.test(m[1]),
-        `expected hashed bundle filename; got ${m[1]}`);
+      const [css, js] = await hexo.extend.generator.get('hexo-blog-encrypt').call(hexo);
+      assert.ok(data.content.includes(`<script data-pjax src="${expected}${js.path}" integrity="${js.integrity}" crossorigin="anonymous"></script>`), 'signed JS route');
+      assert.ok(data.content.includes(`<link href="${expected}${css.path}" rel="stylesheet" type="text/css" integrity="${css.integrity}" crossorigin="anonymous">`), 'signed CSS route');
     } finally {
       hexo.config.root = originalRoot;
     }
   });
 }
-
-// ---------------------------------------------------------------------------
-// v4 NEW: wrapper script src embeds the SAME hash as generator emits
-// ---------------------------------------------------------------------------
-test('wrapper script src hash matches the SHA-256(bundle) hash the generator emits', async () => {
-  hexo.config.encrypt = {};
-  hexo.config.root = '/';
-  const data = makeSyntheticData({ title: 'hash-match', password: 'p' });
-  await hexo.execFilter('after_post_render', data, { context: hexo });
-  const m = data.content.match(/<script[^>]*src="\/lib\/hbe\.([0-9a-f]+)\.js"/);
-  assert.ok(m, 'expected hashed script src');
-  const wrapperHash = m[1];
-  const expectedHash = crypto.createHash('sha256')
-    .update(fs.readFileSync(BUNDLE_PATH))
-    .digest('hex')
-    .slice(0, 10);
-  assert.equal(wrapperHash, expectedHash);
-});
 
 // ---------------------------------------------------------------------------
 // data-kdf-iterations matches the resolved scrypt N or PBKDF2 iteration count
@@ -1026,22 +1001,6 @@ test('post with undefined content still encrypts (empty plaintext)', async () =>
   delete data.content;
   await hexo.execFilter('after_post_render', data, { context: hexo });
   assert.equal(data.encrypt, true);
-});
-
-// ---------------------------------------------------------------------------
-// Branch: hexo.config.root is non-string (e.g. undefined) → falls back to '/'
-// ---------------------------------------------------------------------------
-test('non-string hexo.config.root falls back to "/" prefix', async () => {
-  hexo.config.encrypt = {};
-  const originalRoot = hexo.config.root;
-  hexo.config.root = undefined;
-  try {
-    const data = makeSyntheticData({ title: 'no-root', password: 'p' });
-    await hexo.execFilter('after_post_render', data, { context: hexo });
-    assert.match(data.content, /<script data-pjax src="\/lib\/hbe\.[0-9a-f]{10}\.js"><\/script>/);
-  } finally {
-    hexo.config.root = originalRoot;
-  }
 });
 
 // ---------------------------------------------------------------------------

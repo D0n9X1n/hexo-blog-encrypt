@@ -59,10 +59,34 @@ function dispatchDecryptEvent(mode, element) {
 // post on a page. The first post keeps the bare URL, so keys saved before
 // multi-post support keep working. The salt stored with each entry guards
 // against a post moving position (mismatch => entry dropped, re-prompt).
-function storageId(el) {
+const wrapperIndex = el => Array.prototype.indexOf.call(document.querySelectorAll(WRAPPER), el);
+
+function storageId(index = 0) {
   const base = location.pathname + location.search;
-  const index = Array.prototype.indexOf.call(document.querySelectorAll(WRAPPER), el);
   return index > 0 ? base + '#' + index : base;
+}
+
+function forget(target) {
+  if (target == null || target === '') return storage.clear(storageId());
+  if (typeof target === 'string') return storage.clear(target);
+  let wrapper;
+  try {
+    if (!Node.prototype.contains.call(document, target)) return Promise.resolve(false);
+    const find = el => Element.prototype.closest.call(el, WRAPPER) || Element.prototype.querySelector.call(el, WRAPPER);
+    if (target === document) {
+      wrapper = Document.prototype.querySelector.call(document, WRAPPER);
+    } else {
+      // Try the native methods first: named form controls can mask even parentElement.
+      try {
+        wrapper = find(target);
+      } catch (_notElement) {
+        wrapper = target.parentElement && find(target.parentElement);
+      }
+    }
+  } catch (_error) { return Promise.resolve(false); }
+  if (!wrapper) return storage.clear(storageId());
+  const index = wrapperIndex(wrapper);
+  return index < 0 ? Promise.resolve(false) : storage.clear(storageId(index));
 }
 
 function setup(el) {
@@ -80,7 +104,7 @@ function setup(el) {
   ui.ensureUniqueId(el, input);
   ui.trackFilled(input);
   const raw = readWireFormat(el);
-  const id = storageId(el);
+  const id = storageId(wrapperIndex(el));
   // autoSave turned off for this post (e.g. after a rebuild): forget any key
   // saved while it was on, so it stops unlocking on this device.
   if (!raw.autoSave) void storage.clear(id);
@@ -176,7 +200,7 @@ function init(root) {
 // Only the first execution exposes the API and registers listeners; later
 // ones just run init (wrappers are guarded per element).
 if (!window.hexoBlogEncrypt) {
-  window.hexoBlogEncrypt = { init };
+  window.hexoBlogEncrypt = { init, forget };
   storage.purgeLegacy();
   const rerun = () => window.hexoBlogEncrypt.init();
   ['pjax:complete', 'pjax:success', 'swup:contentReplaced', 'turbo:load'].forEach((name) => {

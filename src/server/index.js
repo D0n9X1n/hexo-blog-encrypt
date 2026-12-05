@@ -180,15 +180,13 @@ function register(hexo) {
     });
 
     const root = normalizeRoot(hexo.config && hexo.config.root);
-    const routes = assetGenerator();
-    const jsRoute = routes.find((r) => /^lib\/hbe\.[0-9a-f]{10}\.js$/.test(r.path));
-    const cssRoute = routes.find((r) => r.path === 'css/hbe.style.css');
+    const [cssRoute, jsRoute] = assetGenerator();
     const jsHref = root + jsRoute.path;
     const cssHref = root + cssRoute.path;
 
     data.content = rendered +
-      `<script data-pjax src="${jsHref}"></script>` +
-      `<link href="${cssHref}" rel="stylesheet" type="text/css">`;
+      `<script data-pjax src="${jsHref}" integrity="${jsRoute.integrity}" crossorigin="anonymous"></script>` +
+      `<link href="${cssHref}" rel="stylesheet" type="text/css" integrity="${cssRoute.integrity}" crossorigin="anonymous">`;
     data.encrypt = true;
     data.excerpt = data.more = cfg.abstract;
     data[HBE_ENCRYPTED] = true;

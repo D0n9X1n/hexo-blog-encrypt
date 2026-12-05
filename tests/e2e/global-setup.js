@@ -17,12 +17,6 @@ const E2E_DIR = __dirname;
 // it points at the emitted hashed map (#262). Everything before it must match.
 const SOURCEMAP_COMMENT_RE = /\n?\/\/# sourceMappingURL=\S+\s*$/;
 
-function sha256(filePath, { ignoreSourcemapComment = false } = {}) {
-  let bytes = fs.readFileSync(filePath);
-  if (ignoreSourcemapComment) bytes = Buffer.from(bytes.toString('utf8').replace(SOURCEMAP_COMMENT_RE, ''));
-  return crypto.createHash('sha256').update(bytes).digest('hex');
-}
-
 /**
  * Playwright globalSetup using the return-teardown pattern (Playwright
  * 1.27+): the function returns an async teardown closure that runs after
@@ -42,69 +36,37 @@ module.exports = async () => {
 
   const { publicDir } = await generateSite();
 
-  // Criterion 14 — artifact-identity preflight.
-  //
-  // The whole point of the E2E suite is to load the REAL bundle in a real
-  // browser and exercise the real ciphertext that the server produced. If the
-  // served copy of the bundle (or `lib/hbe.style.css`) ever diverges from
-  // the source — e.g. a stale build artifact, a copy-paste regression, a
-  // registered generator that rewrites the file — we want to fail HERE, loud,
-  // with both digests printed, not in some downstream "Cannot read property
-  // of undefined" stack.
-  //
-  // The bundle is now emitted at `lib/hbe.<hex10>.js` (content-hashed) — pick
-  // the single matching file out of `publicDir/lib/`.
-  const sourceBundle = path.join(REPO_ROOT, 'lib', 'hbe.bundle.js');
-  assert.ok(
-    fs.existsSync(sourceBundle),
-    `Source bundle missing at ${sourceBundle} after npm run build — investigate build/build.js`
-  );
-
-  const servedLibDir = path.join(publicDir, 'lib');
-  const servedBundleMatches = fs.existsSync(servedLibDir)
-    ? fs.readdirSync(servedLibDir).filter((f) => /^hbe\.[0-9a-f]{10}\.js$/.test(f))
-    : [];
-  assert.strictEqual(
-    servedBundleMatches.length,
-    1,
-    `Expected exactly one served bundle matching lib/hbe.<hex10>.js; got: ${JSON.stringify(servedBundleMatches)}`
-  );
-
-  const checks = [
-    {
-      label: 'browser bundle',
-      src: sourceBundle,
-      served: path.join(servedLibDir, servedBundleMatches[0]),
-      ignoreSourcemapComment: true,
-    },
-    {
-      label: 'lib/hbe.style.css',
-      src: path.join(REPO_ROOT, 'lib', 'hbe.style.css'),
-      served: path.join(publicDir, 'css', 'hbe.style.css'),
-    },
-  ];
-  for (const { label, src, served, ignoreSourcemapComment } of checks) {
-    const sd = sha256(src, { ignoreSourcemapComment });
-    const xd = sha256(served, { ignoreSourcemapComment });
-    assert.strictEqual(
-      sd,
-      xd,
-      [
-        `Artifact identity mismatch (server↔browser drift) for ${label}:`,
-        `  source : ${src}`,
-        `           sha256=${sd}`,
-        `  served : ${served}`,
-        `           sha256=${xd}`,
-      ].join('\n')
-    );
-  }
-
-  // #262: a sourceMappingURL in the served bundle must resolve to a generated file.
-  const servedJs = fs.readFileSync(path.join(servedLibDir, servedBundleMatches[0]), 'utf8');
-  const mapUrl = (servedJs.match(/\/\/# sourceMappingURL=(\S+)\s*$/) || [])[1];
-  if (mapUrl) {
-    const mapFile = path.join(servedLibDir, mapUrl);
-    assert.ok(fs.existsSync(mapFile), `sourceMappingURL=${mapUrl} does not resolve to a generated file`);
+  // Follow each generated tag to its asset and verify the bytes the browser will check.
+  const html = fs.readFileSync(path.join(publicDir, 'encrypted-default/index.html'), 'utf8');
+  const pageURL = 'https://fixture.invalid/encrypted-default/';
+  for (const [dir, re, source, tag, attr] of [
+    ['css', /^hbe\.[0-9a-f]{10}\.css$/, 'hbe.style.css', /<link\b[^>]*\brel="stylesheet"[^>]*>/g, 'href'],
+    ['lib', /^hbe\.[0-9a-f]{10}\.js$/, 'hbe.bundle.js', /<script\b[^>]*\bdata-pjax\b[^>]*>/g, 'src'],
+  ]) {
+    const names = fs.readdirSync(path.join(publicDir, dir)).filter(n => re.test(n));
+    assert.strictEqual(names.length, 1, `expected one hashed asset in ${dir}; got ${names}`);
+    const tags = html.match(tag) || [];
+    assert.strictEqual(tags.length, 1, `expected one ${attr} tag`);
+    const attribute = k => {
+      const m = tags[0].match(new RegExp(`\\s${k}="([^"]+)"`));
+      assert.ok(m, `missing ${k}`);
+      return m[1];
+    };
+    const url = new URL(attribute(attr), pageURL);
+    assert.strictEqual(url.href, new URL('/' + dir + '/' + names[0], pageURL).href);
+    const file = path.join(publicDir, url.pathname.slice(1));
+    const served = fs.readFileSync(file);
+    const src = path.join(REPO_ROOT, 'lib', source);
+    let expected = fs.readFileSync(src);
+    if (dir === 'lib') {
+      const mapped = fs.existsSync(src + '.map');
+      assert.strictEqual(fs.existsSync(file + '.map'), mapped);
+      if (mapped) assert.deepStrictEqual(fs.readFileSync(file + '.map'), fs.readFileSync(src + '.map'));
+      const tail = mapped ? `\n//# sourceMappingURL=${names[0]}.map\n` : '\n';
+      expected = Buffer.from(expected.toString('utf8').replace(SOURCEMAP_COMMENT_RE, tail));
+    }
+    assert.deepStrictEqual(served, expected, `bytes differ: ${file}`);
+    assert.strictEqual(attribute('integrity'), 'sha384-' + crypto.createHash('sha384').update(served).digest('base64'), file);
   }
 
   const server = await serveSite({ root: publicDir });
