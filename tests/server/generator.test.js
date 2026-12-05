@@ -42,10 +42,10 @@ test('createGenerator() returns a function (Hexo generator factory shape)', () =
   assert.equal(typeof gen, 'function');
 });
 
-test('createGenerator() emits CSS at css/hbe.style.css with correct bytes', async () => {
+test('hashed CSS has source bytes', async () => {
   const gen = createGenerator({ bundlePath: REAL_BUNDLE, cssPath: REAL_CSS });
   const routes = gen();
-  const cssRoute = routes.find((r) => r.path === 'css/hbe.style.css');
+  const cssRoute = routes.find((r) => r.path === `css/hbe.${hex10(fs.readFileSync(REAL_CSS))}.css`);
   assert.ok(cssRoute, 'css route present');
   const cssBytes = await readData(cssRoute);
   assert.deepEqual(cssBytes, fs.readFileSync(REAL_CSS));
@@ -144,7 +144,7 @@ test('lazy: createGenerator() does NOT throw at construction when bundlePath is 
 test('CSS data is a Readable stream (matches Hexo v3 generator contract)', () => {
   const gen = createGenerator({ bundlePath: REAL_BUNDLE, cssPath: REAL_CSS });
   const routes = gen();
-  const cssRoute = routes.find((r) => r.path === 'css/hbe.style.css');
+  const cssRoute = routes.find((r) => r.path === `css/hbe.${hex10(fs.readFileSync(REAL_CSS))}.css`);
   const value = typeof cssRoute.data === 'function' ? cssRoute.data() : cssRoute.data;
   assert.ok(value instanceof Readable, 'css data is a Readable');
 });
@@ -244,6 +244,9 @@ test('cached snapshots sign emitted bytes independently', async t => {
   const start = reads.length;
   put(cssPath, 'b{}', 200);
   const second = gen();
+  assert.equal(first[0].path, `css/hbe.${hex10('a{}')}.css`);
+  assert.equal(second[0].path, `css/hbe.${hex10('b{}')}.css`);
+  assert.notEqual(first[0].path, second[0].path);
   assert.deepEqual(reads.slice(start).filter(p => p !== sourcemapPath), [cssPath]);
   assert.notEqual(first[0].integrity, second[0].integrity);
   assert.equal(second[0].integrity, sri('b{}'));

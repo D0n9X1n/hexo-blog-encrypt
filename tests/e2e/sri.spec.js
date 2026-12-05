@@ -6,7 +6,7 @@ for (const changed of ['none', 'js', 'css']) {
   test(`SRI: ${changed}`, async ({ page }) => {
     const intercepted = new Set();
     if (changed !== 'none') {
-      await page.route(new RegExp(`/hbe\\.[^/]+\\.${changed}$`), async route => {
+      await page.route(new RegExp(`/hbe\\.[0-9a-f]{10}\\.${changed}$`), async route => {
         const response = await route.fetch();
         expect(response.url()).toBe(route.request().url());
         expect(response.status()).toBe(200);
