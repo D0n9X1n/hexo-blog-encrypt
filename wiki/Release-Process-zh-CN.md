@@ -3,7 +3,7 @@
 [English](Release-Process)
 
 这是**面向维护者**的发布流程. 最终用户按 wiki 中的
-[入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN)
+[入门指南](Getting-Started-zh-CN)
 安装已发布的包即可, 无需阅读本页.
 
 ## 包发布在哪里
@@ -11,7 +11,7 @@
 | 仓库 | 包名 | 认证方式 | 面向 |
 | --- | --- | --- | --- |
 | **npmjs.com** (正式) | `hexo-blog-encrypt` | OIDC trusted publishing | 所有最终用户. README 中给出的就是这个安装方式. |
-| **GitHub Packages** (镜像) | `@d0n9x1n/hexo-blog-encrypt` | `GITHUB_TOKEN` | 仅用于提高可发现性, 会显示在仓库的 "Packages" 侧栏. tarball 完全相同, 只是包名带 scope. |
+| **GitHub Packages** (镜像) | `@d0n9x1n/hexo-blog-encrypt` | `GITHUB_TOKEN` | 仅用于提高可发现性, 会显示在仓库的 "Packages" 侧栏. 运行时文件相同，包元数据使用带 scope 的名称。 |
 
 两条发布流程都**带 provenance** (`npm publish --provenance`),
 其证明可以说明 tarball 正是在打标签的那个提交上, 由本仓库构建的.
@@ -30,13 +30,15 @@
 2. **`package.json` 的 `version`**: 应已在版本号提交中与标签一致;
    workflow 会再次校验.
 
+**v4.2.0 演示站点交接。** 本轮文档与工具改动保留 `demo/package.json` 中的 `^4.0.3` 和部署时的 `css/hbe.style.css` 检查，以便继续使用已发布的包。在发布 PR 中改为 `^4.2.0`，并移除 `demo/source/assets/script-order-widget.js` 中为 v4.1 保留的 localStorage 回退逻辑。该 PR 才关闭 [#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279)：检查全部 11 个主题的生成文章都有 `data-hbe-format="5"` 和加密信封、没有正文泄露。跟随 HTML 引用检查带哈希的 CSS 和 JS，分别对实际提供的字节计算 SHA-384，与对应 `integrity` 的完整值精确比较；只检查文件存在是不够的。
+
 推送前运行 `npm test`, `npm pack --dry-run --json > pack.json` 和
 `node build/verify-pack.js pack.json`. 生成的 `pack.json` 和构建产物
 不要提交 (`package-lock.json` 需要提交; CI 用 `npm ci` 安装). 只有在
 `Tests` workflow 通过后才合并发布改动; 从这个确切的提交创建标签.
 
 > **注意: deploy-demo 可能在发布前失败.** Pages 部署会对演示站点运行
-> `npm install`, 而它现在需要 npmjs 上的 `hexo-blog-encrypt@^X.Y.Z`,
+> `npm install`, 而发布 PR 合并后它需要 npmjs 上的 `hexo-blog-encrypt@^X.Y.Z`,
 > 这个版本此时还不存在. 这是预期行为. 等发布 workflow 完成发布后,
 > 重新触发 deploy-demo (见 "发布之后" 第 3 步).
 
@@ -145,22 +147,21 @@ bash scripts/release-notes.sh vX.Y.Z
 ```sh
 python3 scripts/release-issues_tests.py
 bash scripts/test-release-notes.sh
+bash scripts/test-resolve-gh-pkg-ref.sh
 ```
 
 `scripts/` 不在 `package.json` 的 `files` 中, 所以这些都不会进入 npm
 tarball.
 
-## 补发 GH Packages 镜像
+## 重试 GH Packages 镜像
 
-如果某个标签已存在, 但 `publish-gh-packages.yml` 没有为它运行过
-(例如该 workflow 是后来才加入的), 可以手动触发:
+仅在标签所指的提交本身已包含加固后的 workflow 时，才从该标签重试：
 
 ```sh
-gh workflow run publish-gh-packages.yml --ref master -f tag=vX.Y.Z
+gh workflow run publish-gh-packages.yml --ref vX.Y.Z
 ```
 
-workflow 会检出指定的标签, 执行相同的 scope 改写, 然后发布.
-如果该版本已存在, 则跳过.
+可选的 `-f tag=vX.Y.Z` 必须与事件标签一致；标签解析出的提交必须就是这次事件的提交。不能从 master 指定其他标签，也不能为不同历史提交补发，即使该版本从未发布过。已有版本跳过发布；需要修改 workflow 时，请为新提交发布新的补丁版本，不要移动旧标签。
 
 ## 认证设置 (一次性)
 
@@ -187,11 +188,7 @@ workflow 会检出指定的标签, 执行相同的 scope 改写, 然后发布.
 
 ## npm CLI 版本要求
 
-OIDC trusted publishing **和** provenance 证明都要求
-**npm CLI ≥ 11.5.1**. Node 20 自带 npm 10.x, 因此两个发布 workflow
-都显式包含 `npm install -g npm@^11` 步骤. 如果去掉这一步,
-`npm publish --provenance` 会因 `ENEEDAUTH` 失败
-(npm 10 不支持 OIDC 流程, 于是退回去查找一个并不存在的 token).
+两个 registry 的发布任务均使用 **Node 24**，并显式安装固定版本 `npm@11.21.3`。npm 可信发布的最低要求是 Node **22.14.0** 和 npm **11.5.1**；它们是发布工具的下限，不是插件对读者站点的要求。不要使用随 Node 附带的任意 npm 或浮动的主版本范围。
 
 ## 为什么在 GitHub Packages 上使用带 scope 的包名?
 
@@ -214,7 +211,7 @@ runner 是临时的, 所以这次改写永远不会进入 git. 想从 GH Package
 
 | 现象 | 可能原因 | 解决办法 |
 | --- | --- | --- |
-| release.yml 中 `npm publish` 报 `ENEEDAUTH` | npm CLI < 11.5.1 (`npm install -g npm@^11` 步骤缺失或失败), 或 npmjs.com 上的 trusted publisher 配置有误 | 确认升级步骤已运行; 仔细核对 trusted publisher 各字段完全一致 (workflow 文件名 `release.yml`, 不设 environment). |
+| release.yml 中 `npm publish` 报 `ENEEDAUTH` | npm CLI < 11.5.1 (`npm install -g npm@11.21.3` 步骤缺失或失败), 或 npmjs.com 上的 trusted publisher 配置有误 | 确认升级步骤已运行; 仔细核对 trusted publisher 各字段完全一致 (workflow 文件名 `release.yml`, 不设 environment). |
 | `github-release` 任务在 "Generate release notes" 失败 | GitHub API 出错或触发限流, 缺少 `issues: read` / `pull-requests: read`, 或是浅克隆 | npm 已经发布, 只需重新运行失败的 `github-release` 任务; 重新运行使用同一个打标签的提交, 不会带上 master 上更新的改动. |
 | 某个 issue 没有出现在 "Resolved issues" 中 | 对应的 PR 或提交没有使用关闭关键字 (`Closes #N`), 或它是手动关闭的 | 以后的 PR 用 `Closes #N` 关联 issue; 手动关闭的 issue 只会出现在未验证的部分. |
 | `release.yml` 在 "Verify demo references published package" 失败 | `demo/package.json` 仍是 `file:..` | 修正该文件后再为新版本打标签; 重新运行使用的是同一个打标签的提交. |

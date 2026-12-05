@@ -14,15 +14,15 @@ Yes — tag every post with a tag in your registry, or set a `password:` in ever
 
 ## Will Google still index my encrypted posts?
 
-The encrypted body is opaque ciphertext, so search engines can't read or rank it. The page **title**, **date**, **tags**, and any text **above the `<!-- more -->` cut** are still indexed (they're plaintext in the HTML). If you don't want the post to be indexed at all, add `noindex` meta tags via your theme.
+The **entire rendered body**, on both sides of `<!-- more -->`, is encrypted. Search engines can still index the public title, date, tags, description and configured `abstract`; the abstract is not an excerpt cut from the private body. Use `noindex` in your theme if the page should not be indexed.
 
 ## Can readers see the post content if they View Source?
 
-The encrypted body is ciphertext in the source. It's safe to share / view / save the source — it's useless without the password. The password prompt + abstract / preview text are visible in source like any other HTML.
+View Source shows the envelope, prompt and public metadata, not the locked body. Anyone who downloads it can guess weak passwords offline.
 
 ## What if I lose the password?
 
-There is no recovery. The plugin doesn't store the password anywhere — it derives a key from it at build time, encrypts with that key, and discards the key. If you don't remember the password, the post is **permanently** unreadable. Use a password manager.
+There is no password reset for published ciphertext. Keep the original Markdown in a private backup so you can rebuild with a new password.
 
 ## Can I have different passwords for different posts?
 
@@ -30,7 +30,7 @@ Yes. Each post can have its own `password:` in front matter. Different posts wit
 
 ## What's the difference between `wrong_pass_message` and `wrong_hash_message`?
 
-In v3 they were different — one for "wrong password", one for "ciphertext was tampered with." v4 unifies them: AES-GCM authentication failure is cryptographically indistinguishable from a wrong password (and that's a security feature, not a limitation). `wrong_hash_message` is now an alias of `wrong_pass_message` with a deprecation warning. Use `wrong_pass_message`.
+`wrong_hash_message` is a deprecated alias that warns when set. Use `wrong_pass_message` for the single reader-facing error: wrong passwords, commitment mismatches and authentication failures do not get separate messages.
 
 ## Why does my encrypted post's HTML change every time I rebuild?
 
@@ -41,19 +41,19 @@ If you serve from a CDN, this means:
 - Or: configure short TTLs for `*.html`
 - Or: configure your CDN to revalidate on every request (defeats the purpose of a CDN, but is correct)
 
-The browser bundle (`lib/hbe.bundle.<hash>.js`) is **content-hashed** and only changes when the bundle source changes, so it caches forever — only the post HTML needs short TTLs.
+The emitted `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js` have content-based names and SHA-384 integrity values. The JS name also distinguishes builds with and without a source map. Cache these assets long-term but revalidate HTML and deploy it with its matching assets.
 
 ## Why does decryption fail on my deployed site but work locally?
 
-99 % of the time: the deployed site is on plain HTTP. Web Crypto requires HTTPS (or localhost). See [Browser Support](Browser-Support).
+First check HTTPS (or localhost): Web Crypto needs a secure context. See [Browser Support](Browser-Support).
 
-Other causes:
-- The page URL contains a hash fragment that your CDN strips (the bundle reads from the page DOM, not the URL)
-- A service worker is serving a stale bundle that doesn't recognize the v4 wire format
+Check for a stale service worker, a missing hashed asset or a CDN rewriting the bytes. See [Troubleshooting](Troubleshooting).
 
 ## Why is decrypting slow?
 
-The PBKDF2 KDF runs `kdf.iterations` rounds on each decrypt attempt (250 000 by default). On a 2024 laptop that's ≈ 30 ms. On a 2015 phone it can be 300+ ms. Lower iterations speed it up but weaken the brute-force resistance — see the [Security Model](Security-Model) page for the trade-off.
+Each password attempt pays for the KDF. The default `scrypt` uses `N=32768, r=8, p=3`. The PBKDF2 alternatives are `pbkdf2-sha256` (600000 iterations) and `pbkdf2-sha512` (220000). Measure on readers’ devices; reducing the cost also makes offline guessing cheaper. See [Security Model](Security-Model).
+
+On a trusted device, `autoSave` can skip repeated derivation using a non-extractable key in IndexedDB. Both `autoSave` and `stableSalt` default to `false`. Enable `stableSalt` to preserve the salt across rebuilds at the same permalink; the nonce stays random.
 
 ## Can I use this with `hexo-renderer-pug` / a non-marked renderer?
 
@@ -79,9 +79,9 @@ Yes — write a [theme](Themes). The wiki has instructions for adding a new them
 
 No. This plugin works at Hexo-build-time. The browser-side bundle is plain vanilla JS with no framework dependency.
 
-## Why is the bundle ~5 KB? That seems small.
+## How large is the browser bundle?
 
-Because it's tight on purpose. Web Crypto does the actual encryption; the bundle is just DOM + UI plumbing + the KDF / decrypt orchestration. No CryptoJS, no polyfills, no animations library — the themes use pure CSS.
+The build test caps `lib/hbe.bundle.js` at **16 KiB (16384 bytes)** before transport compression. That is a budget, not a fixed transfer size. It includes JavaScript scrypt, the format 4/5 reader, UI and key cache; Web Crypto supplies HKDF, PBKDF2 and AES-GCM.
 
 ## What's the maintenance status?
 

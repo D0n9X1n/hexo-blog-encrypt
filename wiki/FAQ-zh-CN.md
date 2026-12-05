@@ -14,15 +14,15 @@
 
 ## Google 还会索引我的加密文章吗?
 
-加密后的正文是不透明的密文, 搜索引擎无法读取或排名. 页面的 **标题**, **日期**, **标签**, 以及 **`<!-- more -->` 分隔符之前** 的文字仍会被索引 (它们在 HTML 中是明文). 如果你完全不希望文章被索引, 请通过主题添加 `noindex` meta 标签.
+`<!-- more -->` 前后的**整篇正文**都会加密。搜索引擎仍可索引公开的标题、日期、标签、描述和配置的 `abstract`；摘要不是从私密正文中截取的片段。如不希望页面被索引，可在主题中设置 `noindex`。
 
 ## 读者 "查看源代码" 能看到文章内容吗?
 
-源代码中的加密正文是密文. 分享 / 查看 / 保存源代码都是安全的: 没有密码它毫无用处. 密码输入框以及摘要 / 预览文字和其它 HTML 一样在源代码中可见.
+查看源代码可以看到信封、提示框和公开元数据，但看不到锁定的正文。任何人都能下载密文并离线猜测弱密码。
 
 ## 忘记密码怎么办?
 
-无法恢复. 插件不会在任何地方保存密码: 它在构建时从密码派生密钥, 用该密钥加密, 然后丢弃密钥. 如果你记不起密码, 这篇文章就 **永久** 无法读取. 请使用密码管理器.
+已发布的密文没有密码重置功能。请私下备份 Markdown 源文件，以便用新密码重新构建。
 
 ## 不同文章可以用不同密码吗?
 
@@ -30,7 +30,7 @@
 
 ## `wrong_pass_message` 和 `wrong_hash_message` 有什么区别?
 
-在 v3 中它们是不同的: 一个用于 "密码错误", 一个用于 "密文被篡改". v4 将二者合并: AES-GCM 认证失败在密码学上与密码错误无法区分 (这是一项安全特性, 不是限制). `wrong_hash_message` 现在是 `wrong_pass_message` 的别名, 并会给出弃用警告. 请使用 `wrong_pass_message`.
+`wrong_hash_message` 是已弃用的旧别名，设置它会收到警告。请用 `wrong_pass_message` 配置统一提示：密码错误、承诺值不匹配和认证失败不会分别显示不同错误。
 
 ## 为什么每次重新构建后加密文章的 HTML 都会变?
 
@@ -41,19 +41,19 @@
 - 或者: 为 `*.html` 配置较短的 TTL
 - 或者: 将 CDN 配置为每次请求都重新验证 (这违背了使用 CDN 的初衷, 但是正确的)
 
-浏览器端 bundle (`lib/hbe.bundle.<hash>.js`) 带有 **内容哈希**, 只有 bundle 源码变化时才会改变, 因此可以永久缓存: 只有文章 HTML 需要较短的 TTL.
+输出的 `css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js` 使用基于内容的文件名和 SHA-384 完整性值。JS 文件名还区分是否附带 source map。可长期缓存这些资源，但 HTML 应重新验证，并与配套资源一起部署。
 
 ## 为什么部署后解密失败, 本地却正常?
 
-99 % 的情况是: 部署的站点使用的是普通 HTTP. Web Crypto 需要 HTTPS (或 localhost). 参见 [浏览器支持](Browser-Support-zh-CN).
+先检查是否使用 HTTPS（或 localhost）：Web Crypto 需要安全上下文。见[浏览器支持](Browser-Support-zh-CN)。
 
-其它原因:
-- 页面 URL 带有被 CDN 去掉的 hash 片段 (bundle 从页面 DOM 读取, 而不是从 URL 读取)
-- service worker 提供了过期的 bundle, 无法识别 v4 数据格式
+检查 service worker 是否过期、带哈希的资源是否缺失、CDN 是否改写资源。见[故障排查](Troubleshooting-zh-CN)。
 
 ## 为什么解密很慢?
 
-每次尝试解密时, PBKDF2 KDF 都会运行 `kdf.iterations` 轮 (默认 250 000). 在 2024 年的笔记本上约 30 ms. 在 2015 年的手机上可能超过 300 ms. 降低迭代次数可以加快速度, 但会削弱抗暴力破解能力: 权衡见 [安全模型](Security-Model-zh-CN) 页面.
+每次尝试密码都要执行 KDF。默认 `scrypt` 使用 `N=32768, r=8, p=3`。另外可选 `pbkdf2-sha256`（600000 次迭代）或 `pbkdf2-sha512`（220000 次）。请在读者的设备上实测；降低成本也会让离线猜测更容易。见[安全模型](Security-Model-zh-CN)。
+
+可信设备上可以用 `autoSave` 在 IndexedDB 中保存不可导出的密钥，免去重复派生。`autoSave` 和 `stableSalt` 均默认为 `false`。开启 `stableSalt` 后，相同 permalink 在重建时保留 salt，nonce 仍是随机的。
 
 ## 可以配合 `hexo-renderer-pug` / 非 marked 渲染器使用吗?
 
@@ -79,9 +79,9 @@
 
 没有. 本插件在 Hexo 构建时工作. 浏览器端 bundle 是纯原生 JS, 不依赖任何框架.
 
-## 为什么 bundle 只有约 5 KB? 看起来很小.
+## 浏览器脚本有多大？
 
-因为它是刻意精简的. 实际的加密由 Web Crypto 完成; bundle 只负责 DOM + UI 衔接 + KDF / 解密的调度. 没有 CryptoJS, 没有 polyfill, 没有动画库: 主题使用纯 CSS.
+构建测试要求 `lib/hbe.bundle.js` 在传输压缩前不超过 **16 KiB（16384 字节）**。这是预算上限，不是固定下载量。脚本包含 JavaScript scrypt、格式 4/5 读取器、界面和密钥缓存；HKDF、PBKDF2 和 AES-GCM 由 Web Crypto 提供。
 
 ## 维护状态如何?
 

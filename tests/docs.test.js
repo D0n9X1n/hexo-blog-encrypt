@@ -590,3 +590,49 @@ test('home introduces the sidebar, current defaults and tested engines without l
 test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
   documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
 });
+
+test('troubleshooting diagnoses stale assets and forgets keys without exporting them', () => {
+  wikiPair('Troubleshooting', body => {
+    documents(body, 'data-hbe-format="5"', ...SERVED, 'IndexedDB', '`keys`', 'window.hexoBlogEncrypt.forget(target?)', 'Promise<boolean>', POLICY);
+    assert.doesNotMatch(body, /localStorage\.getItem|exportKey\s*\(/);
+  });
+});
+
+test('FAQ distinguishes encrypted body from metadata and bundle budget from transfer size', () => {
+  wikiPair('FAQ', (body, zh) => {
+    documents(body, ...KDF_DEFAULTS, ...SERVED, '16 KiB', 'abstract', '<!-- more -->', zh ? '前后' : 'both sides', 'IndexedDB');
+    assert.doesNotMatch(body, /250[ ,_]000|\b30 ms|5 KB/);
+  });
+});
+
+test('getting started verifies an encrypted format 5 build and points to its eleven-theme gallery', () => {
+  wikiPair('Getting-Started', (body, suffix) => documents(body, 'v4.2.0', 'data-hbe-format="5"', suffix ? '格式 4' : 'format 4',
+    'grep', 'public/', 'abstract', '<!-- more -->', '11', `](Themes${suffix})`, `](Configuration-Reference${suffix})`));
+});
+
+test('development documents the release tooling and independent CI matrices', () => {
+  wikiPair('Development', body => documents(body, 'release-tooling', 'scripts/test-resolve-gh-pkg-ref.sh', 'Node 18', 'node --test',
+    'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8', '11'));
+});
+
+test('browser support describes tested engines, CSP-safe scrypt and optional storage', () => {
+  wikiPair('Browser-Support', body => {
+    documents(body, 'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8', 'JavaScript', 'scrypt', 'CSP', 'IndexedDB', 'HTTPS', 'Web Crypto');
+    assert.doesNotMatch(body, /Safari[^\n]*14\+|iOS Safari ≥/);
+  });
+});
+
+test('release procedure retries only matching tags and separates demo verification from registry gates', () => {
+  wikiPair('Release-Process', body => {
+    documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
+      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', '^4.0.3', '^4.2.0', 'css/hbe.style.css',
+      'demo/source/assets/script-order-widget.js', '#279', 'SHA-384', '11', 'data-hbe-format="5"');
+    assert.doesNotMatch(body, /gh workflow run publish-gh-packages\.yml --ref master|npm@\^11/);
+  });
+});
+
+test('upgrade guidance separates legacy read limits from new build limits', () => {
+  wikiPair('Getting-Started', (body, zh) => {
+    documents(body, '2147483647', '100000–10000000', '16 MiB', 'IndexedDB', zh ? '旧版脚本' : 'Older bundles');
+  });
+});

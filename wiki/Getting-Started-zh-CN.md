@@ -12,7 +12,7 @@ npm install --save hexo-blog-encrypt
 yarn add hexo-blog-encrypt
 ```
 
-插件需要 **Node.js ≥ 18**（使用 `crypto.webcrypto` 和 `structuredClone`）。支持 Hexo ≥ 5（已在 Hexo 7 上验证）。
+插件需要 **Node.js ≥ 18**（使用 `crypto.webcrypto` 和 `structuredClone`）。支持 Hexo ≥ 5（已在 Hexo 7 和 8 上验证）。
 
 > 💡 **来源证明（provenance）。** 自 v4.0.0 起，每个版本都会带着签名的
 > [provenance](https://docs.npmjs.com/generating-provenance-statements)
@@ -23,7 +23,7 @@ yarn add hexo-blog-encrypt
 
 同一版本也以作用域包名 `@d0n9x1n/hexo-blog-encrypt` 镜像到
 **GitHub Packages**。这纯粹是为了便于发现（它会出现在仓库的 “Packages”
-侧栏中）——内容与 npmjs.com 上的版本完全相同。要使用该镜像，
+侧栏中）——运行时文件与 npmjs.com 版本相同，包元数据使用带 scope 的名称。要使用该镜像，
 请在项目的 `.npmrc` 中加入：
 
 ```
@@ -45,10 +45,10 @@ yarn add hexo-blog-encrypt
 title: My First Encrypted Post
 date: 2024-01-01 12:00:00
 password: hello
+abstract: 这篇日记需要密码。
 ---
 
-Public preview text — anything before the `<!-- more -->` cut is shown
-in feeds and the password screen.
+正文第一句：orchid-note。
 
 <!-- more -->
 
@@ -56,6 +56,8 @@ This part is encrypted.
 
 The secret is **butterfly**.
 ```
+
+`<!-- more -->` 前后的整篇正文都会加密。标题和 `abstract` 公开；首页和归档页显示配置的摘要，而非正文首段。
 
 ## 3. 构建并预览
 
@@ -65,8 +67,8 @@ hexo clean && hexo generate && hexo server
 
 在浏览器中打开这篇文章。你会看到：
 
-- 一个带有 **abstract**（摘要）和 **message**（提示）文字的密码输入框
-- 一个 “Decrypt” 按钮（v4 默认显示；可以隐藏——见[配置参考](Configuration-Reference-zh-CN)）
+- 带有 **message** 提示文字的密码输入框
+- 一个 “Decrypt” 按钮（默认显示；可以隐藏——见[配置参考](Configuration-Reference-zh-CN)）
 - 下方一个空的内容区域
 
 输入 `hello` → 点击 **Decrypt**（或按 Enter）→ 秘密内容显示出来。
@@ -74,14 +76,14 @@ hexo clean && hexo generate && hexo server
 ## 4. 确认静态 HTML 已加密
 
 ```bash
-grep -r "butterfly" public/    # should NOT find a match
-grep -r "hbeData" public/      # SHOULD find your post — proves encryption ran
+grep -rE 'orchid-note|butterfly' public/  # 不应有匹配
+# 打开这篇文章生成的 HTML，确认有格式标记和 hbeData 信封：
+grep -rl 'data-hbe-format="5"' public/
 ```
 
-如果 `grep` 找到了明文，说明这篇文章没有被加密。请检查：
-- 文章信息头中有 `password:`（且不是空字符串）
-- `_config.yml` 没有把 `encrypt:` 设为非对象值
-- 构建时没有报错
+若发现正文，请勿部署。检查文章是否设了非空密码，搜索索引、feed 和主题是否复制了明文。格式标记只证明过滤器运行过，不能证明其他文件没有泄露。
+
+**从旧版升级。** 包 v4.2.0 写入格式 5，但仍读取已有的格式 4 文章，包括旧的 PBKDF2 迭代范围（1–2147483647）。重新构建会使用格式 5：PBKDF2 只接受 100000–10000000 次迭代，UTF-8 明文最多 16 MiB；旧配置不一定能直接重建。旧版脚本不能读取新格式，因此请同时部署 HTML、CSS 和 JS。升级会清除旧的原始密钥；之前自动解锁的读者需重新输入一次密码，启用 `autoSave` 后新密钥存入 IndexedDB。
 
 ## 5. 配置全站默认值
 
@@ -112,7 +114,7 @@ encrypt:
 
 ## 下一步
 
-- 浏览 8 个内置[主题](Themes-zh-CN)
+- 在[主题展示](Themes-zh-CN)中预览 11 个内置提示框
 - 配置[回调与 MathJax](Callbacks-and-MathJax-zh-CN)，在解密后进行语法高亮 / 公式渲染
 - 阅读[安全模型](Security-Model-zh-CN)，了解哪些内容受保护、哪些不受保护
 - 如果你的主题显示目录 (TOC)，安装 `hexo-encrypt-toc` Claude Code skill 为加密文章修复它：见[加密文章目录](Encrypted-TOC-zh-CN)

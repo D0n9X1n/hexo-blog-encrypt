@@ -16,20 +16,19 @@ window.isSecureContext   // false → THIS is your problem
 
 **Fix:** serve over HTTPS. For testing, `http://localhost:4000/` works (the secure-context exemption); a LAN IP like `http://192.168.1.10:4000` does not.
 
-### Cause 2: Wire-format mismatch (browser sees v3 / v5 page from a v4 / v3 client)
+### Cause 2: Wire-format mismatch
 
 The bundle refuses to decrypt unknown wire-format versions. Check the page source for:
 
 ```html
-<div id="hexo-blog-encrypt" data-hbe-format="4" ...>
+<div id="hexo-blog-encrypt" data-hbe-format="5" ...>
 ```
 
-Expected for v4. If it says `"3"` or is missing, you have stale ciphertext from an older build.
+Package v4.2.0 writes format 5 and also reads format 4 posts. Older bundles cannot unlock format 5. Deploy the HTML and matching assets together; do not change the version attribute by hand.
 
 **Fix:**
 ```bash
-rm -rf public db.json
-hexo generate
+hexo clean && hexo generate
 ```
 
 If you have a CDN: purge after rebuild.
@@ -40,6 +39,8 @@ Some Hexo themes register a service worker that aggressively caches `*.js`. If y
 
 **Fix (per-reader):** DevTools → Application → Service Workers → Unregister.
 **Fix (site-wide):** bump your service worker version so all visitors re-fetch.
+
+In Network / Console, check the `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js` referenced by the HTML. For a 404 or SHA-384 integrity error, redeploy the matching build and purge stale CDN entries. Do not minify or rewrite assets after generation, or disable `integrity` to bypass the error.
 
 ## Symptom: Right password rejected as wrong
 
@@ -61,7 +62,7 @@ If your reverse proxy / CDN / minifier rewrites the rendered HTML — particular
 
 ### Cause 3: KDF iteration mismatch
 
-Each post embeds the iteration count it was built with, so this usually self-heals. But if you manually edit the published HTML and change `data-kdf-iterations`, decryption will fail. Don't do that.
+Format 5 records the KDF and costs in the header. `data-kdf-iterations` must match its scrypt `N` or PBKDF2 iteration count. Rebuild from source rather than editing the published HTML.
 
 ## Symptom: Build error mentioning DataCloneError
 
@@ -71,19 +72,7 @@ You're on Node ≥ 18 and `structuredClone` is rejecting an unclonable value (ty
 
 ## Symptom: Build warning about KDF iterations
 
-```
-WARN  hexo-blog-encrypt: kdf.iterations=250000 is below the OWASP-recommended 600_000.
-```
-
-This is the default, and it's not an error. The plugin warns to nudge you toward stronger PBKDF2 settings. To raise it:
-
-```yaml
-encrypt:
-  kdf:
-    iterations: 600000
-```
-
-The trade-off: ≈ 75 ms decrypt cost on a 2024 laptop instead of ≈ 30 ms. To suppress without raising, you'd have to fork — there's no `silentKdf` flag (the warning is on purpose).
+A cost warning means the chosen profile is below the recommendation, not that the defaults are invalid. Remove a custom `kdf` to restore the scrypt preset. If you intended to use PBKDF2, select the hash and check its iteration count. Out-of-range costs are build errors, not warnings; see [Configuration Reference](Configuration-Reference).
 
 ## Symptom: Build warning about wrong_hash_message deprecation
 
@@ -91,7 +80,7 @@ The trade-off: ≈ 75 ms decrypt cost on a 2024 laptop instead of ≈ 30 ms. To 
 WARN  hexo-blog-encrypt: "wrong_hash_message" is deprecated under v4 ...
 ```
 
-Under AES-GCM, wrong-password and tampered-ciphertext are cryptographically indistinguishable. The two messages are now the same. To clear the warning, drop `wrong_hash_message` from your config and front matter — set `wrong_pass_message` if you want a custom error.
+Wrong passwords and modified envelopes use the same reader-facing message. To clear the warning, drop `wrong_hash_message` from your config and front matter — set `wrong_pass_message` if you want a custom error.
 
 ## Symptom: Tag-encrypted post is published in plaintext
 
@@ -119,9 +108,7 @@ Same root cause as above: the TOC scanner ran at page load and saw no headings (
 
 ## Symptom: `npm install hexo-blog-encrypt` is huge / slow
 
-It shouldn't be. The published tarball is 22 files, ≈ 32 KB packed. If you're seeing > 1 MB, something's wrong on your end (e.g., installing from the git ref instead of the npm registry, which pulls the whole repo including the demo and tests).
-
-**Fix:** confirm your `package.json` has `"hexo-blog-encrypt": "^4.0.0"`, not `"hexo-blog-encrypt": "github:D0n9X1n/hexo-blog-encrypt"`.
+Check that you installed `hexo-blog-encrypt` from the npm registry, not from a git ref. The published package includes runtime server modules, templates, CSS and the browser bundle, not the demo or tests. Repository size is not the reader's download size.
 
 ## Symptom: Auto-save doesn't persist across reloads
 
@@ -143,7 +130,9 @@ autoSave: true
 ---
 ```
 
-Cache key is namespaced as `hbe.v4.<url-hash>` — verify in DevTools → Application → Local Storage. The cache stores the **derived key** (not the password), so a stolen localStorage dump still requires breaking AES-GCM to recover plaintext.
+Check that the browser permits non-extractable CryptoKeys in the `keys` store of the `hexo-blog-encrypt` IndexedDB database. Upgrading purges old raw keys with no localStorage fallback; previously remembered readers enter their password once. Manual unlock works without IndexedDB. If a deploy prompts again, check `stableSalt`, the permalink and KDF. A new nonce alone does not invalidate the key. A commitment mismatch or failed GCM authentication evicts it.
+
+To clear a saved key, use **Forget saved key** after a cached unlock, or call `window.hexoBlogEncrypt.forget(target?)`. It defaults to the current page's first post and accepts a nonempty storage id or a connected post node. The `Promise<boolean>` resolves to `true` only when the deletion transaction completes, or `false` if storage is unavailable or the transaction aborts. It does not retract already revealed content.
 
 ## Symptom: Decryption works but layout breaks
 
@@ -152,6 +141,8 @@ Your theme's CSS may target only the original (un-encrypted) post container. Aft
 **Fix (theme-side):** add `.hbe-decrypted-content` to your CSS selectors, or scope styles to the post's outer container.
 
 ## Still stuck?
+
+For a suspected vulnerability, report privately using the [security policy](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md). For ordinary usage bugs, use a minimal synthetic example with a throwaway password. Never share real posts, keys or logs containing secrets.
 
 Open an issue at <https://github.com/D0n9X1n/hexo-blog-encrypt/issues> with:
 
