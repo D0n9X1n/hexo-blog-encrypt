@@ -47,6 +47,10 @@ function setBusy(form, input, busy) {
 // on load (browser autofill / restored form state) and on every edit.
 function trackFilled(input) {
   if (!input) return;
+  const defaults = { autocomplete: 'current-password', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' };
+  for (const [name, value] of Object.entries(defaults)) {
+    if (!input.hasAttribute(name)) input.setAttribute(name, value);
+  }
   const box = input.closest('.hbe-input') || input.parentNode;
   const sync = () => box.classList.toggle('hbe-input--filled', input.value !== '');
   input.addEventListener('input', sync);
@@ -101,8 +105,13 @@ function addForgetButton(decrypted, labels, onForget) {
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
   status.tabIndex = -1;
-  button.addEventListener('click', () => {
-    onForget();
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    if (!await onForget()) {
+      button.disabled = false;
+      button.focus();
+      return;
+    }
     box.removeChild(button);
     status.textContent = labels.forgotten;
     status.focus();

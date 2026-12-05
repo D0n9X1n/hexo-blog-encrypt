@@ -11,6 +11,7 @@ const { devices } = require('@playwright/test');
 
 module.exports = {
   testDir: '.',
+  expect: { timeout: 15000 },
   globalSetup: require.resolve('./global-setup.js'),
   workers: process.env.CI ? 2 : undefined,
   retries: process.env.CI ? 1 : 0,

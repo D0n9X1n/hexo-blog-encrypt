@@ -1,9 +1,15 @@
 'use strict';
 
-const { DEFAULT_ITERATIONS } = require('./crypto');
+const { checkKdf } = require('./format');
 
-const FLOOR = 100000;
-const RECOMMENDED = 600000;
+const SCRYPT = 'scrypt';
+const SHA256 = 'pbkdf2-sha256';
+const SHA512 = 'pbkdf2-sha512';
+const presets = Object.freeze({
+  [SCRYPT]: Object.freeze({ algorithm: SCRYPT, N: 32768, r: 8, p: 3 }),
+  [SHA256]: Object.freeze({ algorithm: SHA256, iterations: 600000 }),
+  [SHA512]: Object.freeze({ algorithm: SHA512, iterations: 220000 }),
+});
 
 const DEFAULTS = Object.freeze({
   abstract: 'Here\'s something encrypted, password is required to continue reading.',
@@ -20,9 +26,7 @@ const DEFAULTS = Object.freeze({
     show: true,
     text: 'Decrypt',
   }),
-  kdf: Object.freeze({
-    iterations: DEFAULT_ITERATIONS, // single server-side default (#260)
-  }),
+  kdf: presets[SCRYPT],
 });
 
 // Localized user-facing defaults (#259). English lives in DEFAULTS; other
@@ -87,6 +91,33 @@ function shallowPickKnown(source, knownKeys) {
     if (key in source) out[key] = source[key];
   }
   return out;
+}
+
+// A layer can inherit costs only from the same algorithm. Bare iterations
+// preserve the PBKDF2 hash, or select SHA-256 when switching from scrypt.
+function kdfLayer(base, layer) {
+  if (layer == null) return base;
+  if (typeof layer !== 'object' || Array.isArray(layer)) throw new Error('kdf must be an object');
+  const iterations = 'iterations' in layer;
+  const cost = ['N', 'r', 'p'].some(key => key in layer);
+  let algorithm = base.algorithm;
+  if ('algorithm' in layer) algorithm = layer.algorithm;
+  else if (iterations) algorithm = base.algorithm === SHA512 ? SHA512 : SHA256;
+  else if (cost) algorithm = SCRYPT;
+  if (!Object.hasOwn(presets, algorithm) || (algorithm === SCRYPT ? iterations : cost)) {
+    throw new Error('conflicting or unknown KDF');
+  }
+  const preset = presets[algorithm];
+  return checkKdf({
+    ...(algorithm === base.algorithm ? base : preset),
+    ...shallowPickKnown(layer, Object.keys(preset)),
+  });
+}
+
+// normalizeBooleans returns a fresh object; keep KDF layers out of deepMerge.
+function withoutKdf(picked) {
+  delete picked.kdf;
+  return picked;
 }
 
 // Keys allowed to flow from the front-matter `post` object into `resolve()`'s
@@ -197,13 +228,15 @@ function resolve(hexoConfig, postData, logger) {
   const post = postData || {};
 
   // Layer 1: defaults → hexo encrypt block (for top-level shared keys, NOT password/theme overrides per-post).
-  let merged = deepMerge(localizedDefaults(hexoConfig, post), normalizeBooleans(shallowPickKnown(hexoEncrypt, KNOWN_KEYS), 'encrypt.', log));
+  let merged = deepMerge(localizedDefaults(hexoConfig, post),
+    withoutKdf(normalizeBooleans(shallowPickKnown(hexoEncrypt, KNOWN_KEYS), 'encrypt.', log)));
 
   // Layer 2: post front-matter wins. Use POST_KNOWN_KEYS (which excludes
   // `tags`) to avoid pulling Hexo's Warehouse Query for `post.tags` into
   // the deep-merge — `structuredClone` would throw DataCloneError on the
   // function-bearing internals.
-  merged = deepMerge(merged, normalizeBooleans(shallowPickKnown(post, POST_KNOWN_KEYS), 'front-matter ', log));
+  merged = deepMerge(merged,
+    withoutKdf(normalizeBooleans(shallowPickKnown(post, POST_KNOWN_KEYS), 'front-matter ', log)));
 
   // Deprecation: template → theme.
   if (merged.template !== undefined && merged.template !== null) {
@@ -222,20 +255,11 @@ function resolve(hexoConfig, postData, logger) {
   merged.password = resolvePasswordRef(merged.password, post.title);
   if (merged.password === '') return null;
 
-  // KDF iteration floor + warn band. (deepMerge always populates merged.kdf
-  // from DEFAULTS.kdf when the user does not set it, so we only need to
-  // validate the resolved value here.)
-  if (!Number.isInteger(merged.kdf.iterations) || merged.kdf.iterations < FLOOR) {
-    throw new Error(
-      `hexo-blog-encrypt: kdf.iterations must be an integer ≥ ${FLOOR.toLocaleString('en-US').replace(/,/g, '_')} ` +
-      `(got ${merged.kdf.iterations}). 100_000 is the absolute floor; ${RECOMMENDED.toLocaleString('en-US').replace(/,/g, '_')}+ is recommended (OWASP 2023).`
-    );
-  }
-  if (merged.kdf.iterations < RECOMMENDED) {
-    log.warn(
-      `hexo-blog-encrypt: kdf.iterations=${merged.kdf.iterations} is below the OWASP-recommended 600_000. ` +
-      'Consider raising it for stronger brute-force resistance.'
-    );
+  merged.kdf = { ...kdfLayer(kdfLayer(DEFAULTS.kdf, hexoEncrypt.kdf), post.kdf) };
+  const k = merged.kdf;
+  const preset = presets[k.algorithm];
+  if (k.algorithm === SCRYPT ? k.r < 8 || k.N * k.r * k.p < 655360 : k.iterations < preset.iterations) {
+    log.warn(`KDF cost below recommended ${preset.iterations || 'scrypt profile'}`);
   }
 
   // wrong_hash_message handling under GCM:
@@ -259,6 +283,4 @@ function resolve(hexoConfig, postData, logger) {
 module.exports = {
   resolve,
   DEFAULTS,
-  FLOOR,
-  RECOMMENDED,
 };

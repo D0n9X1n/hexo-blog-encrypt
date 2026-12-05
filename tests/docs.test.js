@@ -449,3 +449,12 @@ test('Claude Code config is limited to CLAUDE.md and the user-facing skill', () 
   assert.deepEqual(fs.readdirSync(path.join(repoRoot, 'skills')), ['hexo-encrypt-toc']);
   assert.deepEqual(fs.readdirSync(path.join(repoRoot, 'skills', 'hexo-encrypt-toc')), ['SKILL.md']);
 });
+
+test('SP1: eight unchanged theme wrapper contracts', () => {
+  for (const theme of ['blink', 'default', 'flip', 'shrink', 'surge', 'up', 'wave', 'xray']) {
+    const html = read(path.join(repoRoot, 'lib', `hbe.${theme}.html`));
+    assert.deepEqual([...new Set(html.match(/\{\{hbe\w+\}\}/g))].sort(), [...REQUIRED_PLACEHOLDERS].sort(), theme);
+    const wrapper = html.match(/<[^>]*\bid="hexo-blog-encrypt"[^>]*>/)[0];
+    assert.deepEqual(wrapper.match(/\bdata-[\w-]+(?==)/g).sort(), [...REQUIRED_DATA_ATTR_NAMES].sort(), theme);
+  }
+});

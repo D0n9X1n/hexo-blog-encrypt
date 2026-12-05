@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('./fixtures');
+const { records } = require('../helpers/idb-records');
 const { encrypt } = require('../../src/server/crypto');
 
 const PASSWORD = 'hello';
@@ -11,9 +12,12 @@ const PASSWORD = 'hello';
 // so each case exercises the production password/cache/reveal paths.
 async function serveEncrypted(page, plaintext, autoSave = false, headers = {}) {
   const wire = await encrypt(plaintext, PASSWORD);
+  expect(wire.ciphertext[5]).toBe(3); // scrypt
+  expect(wire.ciphertext.subarray(8, 13).toString('hex')).toBe('0f00080003'); // N=2^15, r=8, p=3
   await page.route('**/encrypted-default/', async (route) => {
     const response = await route.fetch();
     const body = (await response.text())
+      .replace(/data-kdf-iterations="[^"]*"/, 'data-kdf-iterations="32768"')
       .replace(/data-salt="[^"]*"/, `data-salt="${wire.salt.toString('hex')}"`)
       .replace(/data-nonce="[^"]*"/, `data-nonce="${wire.nonce.toString('hex')}"`)
       .replace(/data-auto-save="[^"]*"/, `data-auto-save="${autoSave}"`)
@@ -73,9 +77,7 @@ for (const mode of ['manual', 'cached']) {
       }));
       await page.goto('/encrypted-default/', { waitUntil: 'domcontentloaded' });
       await submitPassword(page);
-      await expect.poll(() => page.evaluate(() =>
-        Object.keys(localStorage).some((key) => key.startsWith('hbe.v4.'))
-      )).toBe(true);
+      await expect.poll(async () => (await records(page)).length).toBe(1);
       // Let the first reveal finish before changing the route for the reload.
       await expect.poll(() => page.evaluate(() => window.scriptOrder.includes('library'))).toBe(true);
       await page.unroute('**/order-library.js');
@@ -246,11 +248,13 @@ test('script order: inline modules keep native async execution without a false l
     if (message.type() === 'warning') warnings.push(message.text());
   });
   await serveEncrypted(page, `
+    <p>Module test</p>
     <script type="module">window.scriptOrder.push('inline-module');</script>
     <script>window.scriptOrder.push('classic-inline');</script>
   `);
   await page.goto('/encrypted-default/', { waitUntil: 'domcontentloaded' });
   await submitPassword(page);
+  await expect(page.locator('.hbe-decrypted-content')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.decryptEvents.length), { timeout: 2000 }).toBe(1);
   await expect.poll(() => page.evaluate(() => window.scriptOrder)).toContain('inline-module');
   expect(await page.evaluate(() => window.scriptOrder)).toContain('classic-inline');
@@ -276,6 +280,7 @@ test('script order demo: shipped content initializes after its dependency and su
     await expect(page.locator('#hbe-script-demo [data-complete="true"]')).toHaveCount(3);
     await page.getByRole('button', { name: 'Try the widget' }).click();
     await expect(page.locator('#hbe-demo-output')).toHaveText('The widget works: its library loaded before initialization.');
+    await expect.poll(async () => (await records(page)).length).toBe(1);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#hbe-demo-status')).toHaveText('Ready. Decrypted with the saved key.');
     await expect(page.locator('#hbe-script-demo [data-complete="true"]')).toHaveCount(3);
@@ -308,21 +313,17 @@ test('script order: import maps are activated before dependent modules', async (
 });
 
 test('script order: preserves script nonces under a header-delivered CSP', async ({ page }) => {
-  await serveEncrypted(page, `
-    <script nonce="hbe-demo">window.scriptOrder.push('nonce-initializer');</script>
-  `, false, { 'content-security-policy': "script-src 'self' 'nonce-hbe-demo'" });
+  const policy = "default-src 'self'; script-src 'self' 'nonce-hbe-demo'; style-src 'self'";
+  await serveEncrypted(page, '<script nonce="hbe-demo">window.scriptOrder.push("nonce-initializer")</script>',
+    false, { 'content-security-policy': policy });
   await page.addInitScript(() => {
     window.cspViolations = [];
-    // script-src-attr catches inline event-handler attributes in the theme
-    // markup (e.g. a stray `onsubmit="return false"`), which a strict
-    // policy blocks just like unnonced inline scripts.
-    document.addEventListener('securitypolicyviolation', (event) => {
-      if (event.violatedDirective === 'script-src-elem' || event.violatedDirective === 'script-src-attr') {
-        window.cspViolations.push(event.violatedDirective + ' ' + event.blockedURI);
-      }
+    document.addEventListener('securitypolicyviolation', event => {
+      window.cspViolations.push([event.violatedDirective, event.blockedURI]);
     });
   });
-  await page.goto('/encrypted-default/', { waitUntil: 'domcontentloaded' });
+  const response = await page.goto('/encrypted-default/');
+  expect(response.headers()['content-security-policy']).toBe(policy);
   await submitPassword(page);
   await expect.poll(() => page.evaluate(() => window.decryptEvents)).toEqual([{
     mode: 'manual', order: ['nonce-initializer'],
