@@ -39,13 +39,31 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
   const workflowFiles = fs.readdirSync(workflowDir).filter(name => /\.ya?ml$/.test(name));
   const workflow = name => load(read(path.join(workflowDir, name)));
 
-  test('every parsed action has a full commit pin and an adjacent major-version comment', () => {
-    for (const name of workflowFiles) {
-      const uses = Object.values(workflow(name).jobs)
-        .flatMap(job => [job, ...(job.steps || [])]).filter(step => step.uses).map(step => step.uses);
-      const annotated = [...read(path.join(workflowDir, name)).matchAll(/^[ \t]*(?:-[ \t]+)?uses:[ \t]+(\S+@[a-f0-9]{40})[ \t]+# v\d+[ \t]*$/gm)];
-      assert.deepEqual(annotated.map(m => m[1]).sort(), uses.sort(), name);
-    }
+  function assertActionPins(text, name) {
+    const uses = yaml => Object.values(load(yaml).jobs)
+      .flatMap(job => [job, ...(job.steps || [])]).filter(step => Object.hasOwn(step, 'uses')).map(step => step.uses);
+    // Mark the annotated scalar, then check that each parsed job or step actually changed.
+    // A lookalike line inside an input or shell script cannot annotate an unrelated step.
+    const pinLine = /^([ \t]*(?:-[ \t]+)?uses:[ \t]+)(\S+@[a-f0-9]{40})[ \t]+# v(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))?[ \t]*$/gm;
+    assert.deepEqual(uses(text.replace(pinLine, '$1$2-checked')), uses(text).map(ref => `${ref}-checked`), name);
+  }
+
+  test('action pins accept only a full SHA with its own major or exact release label', () => {
+    const sha = '3d3c42e5aac5ba805825da76410c181273ba90b1';
+    const pin = `actions/checkout@${sha}`;
+    const job = step => `jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ${step}\n`;
+    for (const ref of [`${pin} # v7`, `${pin} # v7.0.1`]) assertActionPins(job(ref), ref);
+    for (const ref of [
+      'actions/checkout@v7 # v7', 'actions/checkout@v7.0.1 # v7.0.1',
+      `${pin.slice(0, -1)} # v7.0.1`, `${pin}0 # v7.0.1`,
+      `actions/checkout@${sha.toUpperCase()} # v7.0.1`, pin,
+      `${pin} # v7.0`, `${pin} # v7.0.x`, `${pin} # v7.00.1`, `${pin} # v7.0.1 extra`,
+      `${pin}\n        # v7.0.1`, `${pin}\n        with:\n          uses: ${pin} # v7.0.1`,
+    ]) assert.throws(() => assertActionPins(job(ref), ref), assert.AssertionError, ref);
+  });
+
+  test('every parsed action has a full commit pin and an adjacent version comment', () => {
+    for (const name of workflowFiles) assertActionPins(read(path.join(workflowDir, name)), name);
   });
 
   test('registry and CI jobs retain only their required permissions', () => {
