@@ -38,7 +38,7 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     for (const name of workflowFiles) {
       const uses = Object.values(workflow(name).jobs)
         .flatMap(job => [job, ...(job.steps || [])]).filter(step => step.uses).map(step => step.uses);
-      const annotated = [...read(path.join(workflowDir, name)).matchAll(/^\s*(?:-\s+)?uses:\s+(\S+@[a-f0-9]{40})\s+# v\d+\s*$/gm)];
+      const annotated = [...read(path.join(workflowDir, name)).matchAll(/^[ \t]*(?:-[ \t]+)?uses:[ \t]+(\S+@[a-f0-9]{40})[ \t]+# v\d+[ \t]*$/gm)];
       assert.deepEqual(annotated.map(m => m[1]).sort(), uses.sort(), name);
     }
   });
@@ -261,9 +261,7 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     const paths = pack[0].files.map(f => f.path);
     assert.ok(!paths.includes('SECURITY.md') && !paths.some(p => p.startsWith('scripts/')));
 
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hbe-pack-'));
-    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-    const file = path.join(tmp, 'pack.json');
+    const file = path.join(tmpDir(t), 'pack.json');
     const verify = () => spawnSync(process.execPath, ['build/verify-pack.js', file], { cwd: repoRoot, encoding: 'utf8' });
     fs.writeFileSync(file, JSON.stringify(pack));
     const valid = verify();
