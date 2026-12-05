@@ -15,33 +15,51 @@ function fakeLogger() {
   };
 }
 
-test('DEFAULTS exposes the documented v4 keys + values', () => {
+const sha256 = 'pbkdf2-sha256';
+const sha512 = 'pbkdf2-sha512';
+const pb = (algorithm, iterations) => ({ algorithm, iterations });
+const sc = (N, r, p) => ({ algorithm: 'scrypt', N, r, p });
+const defaultScrypt = sc(32768, 8, 3);
+const get = (site, post) => resolve({ encrypt: { kdf: site } }, { password: 'p', kdf: post }, fakeLogger()).kdf;
+
+test('DEFAULTS exposes the documented keys and scrypt profile', () => {
   assert.equal(DEFAULTS.theme, 'default');
   assert.equal(DEFAULTS.silent, false);
   assert.equal(DEFAULTS.autoSave, false);
   assert.equal(DEFAULTS.stableSalt, false);
-  assert.equal(DEFAULTS.kdf.iterations, 250000);
+  assert.deepEqual(DEFAULTS.kdf, defaultScrypt);
   assert.equal(DEFAULTS.decryptButton.show, true);
   assert.equal(typeof DEFAULTS.decryptButton.text, 'string');
   assert.equal(typeof DEFAULTS.message, 'string');
   assert.equal(typeof DEFAULTS.wrong_pass_message, 'string');
 });
 
-test('#260: server KDF default is defined once (crypto.js) and reused by config.js', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const { DEFAULT_ITERATIONS } = require('../../src/server/crypto');
-  assert.equal(DEFAULTS.kdf.iterations, DEFAULT_ITERATIONS);
-  const dir = path.resolve(__dirname, '..', '..', 'src', 'server');
-  const hits = fs.readdirSync(dir)
-    .filter((f) => f.endsWith('.js'))
-    .flatMap((f) => (fs.readFileSync(path.join(dir, f), 'utf8').match(/\b250_?000\b/g) || []).map(() => f));
-  assert.deepEqual(hits, ['crypto.js'], `default iteration literal must live only in crypto.js; found in ${hits}`);
+test('resolve() merges costs within an algorithm and resets to its preset on a switch', () => {
+  for (const [site, post, expected] of [
+    [undefined, undefined, defaultScrypt],
+    [undefined, { algorithm: sha256 }, pb(sha256, 600000)],
+    [undefined, { algorithm: sha512 }, pb(sha512, 220000)],
+    [pb(sha256, 456789), { algorithm: sha512 }, pb(sha512, 220000)],
+    [pb(sha512, 345678), { algorithm: sha256 }, pb(sha256, 600000)],
+    [defaultScrypt, { iterations: 333333 }, pb(sha256, 333333)],
+    [pb(sha256, 456789), { iterations: 333333 }, pb(sha256, 333333)],
+    [pb(sha512, 500000), { iterations: 234567 }, pb(sha512, 234567)],
+    [pb(sha256, 765432), { algorithm: sha256 }, pb(sha256, 765432)],
+    [sc(16384, 8, 2), { r: 4, extra: true }, sc(16384, 4, 2)],
+    ...[{ N: 16384 }, { r: 2 }, { p: 1 }].map(post =>
+      [pb(sha512, 654321), post, { ...defaultScrypt, ...post }]),
+  ]) {
+    const result = get(Object.freeze(site), Object.freeze(post));
+    assert.deepEqual(result, expected);
+    assert.notEqual(result, site);
+    assert.notEqual(result, post);
+    assert.notEqual(result, DEFAULTS.kdf);
+  }
 });
 
 test('resolve() returns a NEW object; inputs are not mutated', () => {
-  const hexoConfig = { encrypt: { theme: 'shrink' } };
-  const data = { password: 'pw' };
+  const hexoConfig = { encrypt: { theme: 'shrink', kdf: pb(sha512, 333333) } };
+  const data = { password: 'pw', kdf: { r: 4 } };
   const before = JSON.parse(JSON.stringify({ DEFAULTS, hexoConfig, data }));
   const out = resolve(hexoConfig, data, fakeLogger());
   assert.notEqual(out, DEFAULTS, 'must not be the DEFAULTS instance');
@@ -104,23 +122,51 @@ test('new keys (kdf.iterations, decryptButton.{show,text}, autoSave, stableSalt)
   assert.equal(out.stableSalt, true);
 });
 
-test('kdf.iterations: 1000 THROWS with error mentioning the 100_000 floor', () => {
-  assert.throws(
-    () => resolve({ encrypt: { kdf: { iterations: 1000 } } }, { password: 'pw' }, fakeLogger()),
-    (err) => /100[_,]?000/.test(err.message),
-    'must throw with floor mentioned'
-  );
+test('resolve() rejects conflicting costs or unknown algorithms in either layer', () => {
+  for (const kdf of [
+    { algorithm: 'scrypt', iterations: 600000 }, { algorithm: sha256, N: 16384 },
+    { iterations: 600000, N: 16384 }, { algorithm: 'unknown' }, { algorithm: 'constructor' },
+  ]) {
+    assert.throws(() => get(kdf, { algorithm: sha512 }), /conflicting or unknown KDF/);
+    assert.throws(() => get(defaultScrypt, kdf), /conflicting or unknown KDF/);
+  }
 });
 
-test('kdf.iterations: 200_000 (above floor, below recommendation) triggers log.warn but returns config', () => {
-  const log = fakeLogger();
-  const out = resolve({ encrypt: { kdf: { iterations: 200000 } } }, { password: 'pw' }, log);
-  assert.equal(out.kdf.iterations, 200000, 'value preserved');
-  const warns = log.events.filter((e) => e.level === 'warn');
-  assert.ok(
-    warns.some((e) => /600[_,]?000/.test(e.msg) || /OWASP/i.test(e.msg) || /recommend/i.test(e.msg)),
-    'must warn about being below the recommended iteration count'
-  );
+test('resolve() validates integer, memory and work limits before applying overrides', () => {
+  for (const kdf of [
+    pb(sha256, 100000), pb(sha512, 10000000), sc(32768, 1, 1), sc(32768, 32, 1),
+    sc(8192, 8, 16), sc(262144, 2, 1), sc(65536, 16, 1),
+  ]) assert.deepEqual(get(kdf), kdf);
+
+  for (const iterations of [99999, 10000001, 100000.5, '100000']) {
+    assert.throws(() => get({ iterations }, { iterations: 600000 }), /100000/);
+    assert.throws(() => get(defaultScrypt, { iterations }), /100000/);
+  }
+  for (const kdf of [
+    sc(4096, 8, 1), sc(8193, 8, 1), sc(524288, 2, 1), sc(8192.5, 8, 1), sc('8192', 8, 1),
+    sc(8192, 0, 1), sc(8192, 33, 1), sc(8192, 1.5, 1), sc(8192, '8', 1),
+    sc(8192, 8, 0), sc(8192, 8, 17), sc(8192, 8, 1.5), sc(8192, 8, '1'),
+    sc(65536, 1, 1), sc(65536, 17, 1), sc(32768, 32, 2),
+  ]) {
+    assert.throws(() => get(kdf, { algorithm: sha512 }), /invalid scrypt cost/);
+    assert.throws(() => get(defaultScrypt, kdf), /invalid scrypt cost/);
+  }
+});
+
+test('resolve() warns once for a weak final cost and never at or above the recommendation', () => {
+  for (const [kdf, recommendation] of [
+    [pb(sha256, 599999), '600000'], [pb(sha512, 219999), '220000'],
+    [sc(32768, 8, 2), 'scrypt profile'], [sc(32768, 5, 4), 'scrypt profile'],
+    [sc(32768, 4, 1), 'scrypt profile'],
+    [pb(sha256, 600000)], [pb(sha256, 600001)], [pb(sha512, 220000)], [pb(sha512, 220001)],
+    [sc(16384, 8, 5)], [defaultScrypt],
+  ]) {
+    const log = fakeLogger();
+    const out = resolve({ encrypt: { kdf: { iterations: 100000 } } }, { password: 'p', kdf }, log);
+    assert.deepEqual(out.kdf, kdf);
+    assert.deepEqual(log.events.filter(e => e.level === 'warn').map(e => e.msg),
+      recommendation ? [`KDF cost below recommended ${recommendation}`] : []);
+  }
 });
 
 test('password === "" returns null marker (caller checks; encryption disabled)', () => {
@@ -174,14 +220,11 @@ test('resolve() returns null when hexoConfig.encrypt and postData are both empty
   assert.equal(resolve({}, {}), null);
 });
 
-test('resolve() coerces non-object kdf (e.g. kdf=null) to defaults', () => {
-  const out = resolve({}, { password: 'p', kdf: null });
-  assert.equal(out.kdf.iterations, DEFAULTS.kdf.iterations);
-});
-
-test('resolve() coerces undefined kdf.iterations to defaults', () => {
-  const out = resolve({}, { password: 'p', kdf: { other: 1 } });
-  assert.equal(out.kdf.iterations, DEFAULTS.kdf.iterations);
+test('null, undefined and unknown-only KDF layers inherit the whole profile', () => {
+  for (const layer of [null, undefined, { other: 1 }]) {
+    assert.deepEqual(get(layer), defaultScrypt);
+    assert.deepEqual(get(pb(sha512, 333333), layer), pb(sha512, 333333));
+  }
 });
 
 test('deepMerge: array overlay replaces base wholesale (no element-wise merge)', () => {
@@ -220,17 +263,22 @@ test('resolve() with no logger arg + deprecation triggers default no-op warn (co
   assert.equal(out.theme, 'shrink');
 });
 
-test('resolve() with no logger + low iterations triggers default no-op debug/warn paths', () => {
-  // 100_000 ≥ FLOOR but < RECOMMENDED → triggers the OWASP warn band on no-op logger.
+test('resolve() accepts low but valid iterations without a logger', () => {
   const out = resolve({}, { password: 'p', kdf: { iterations: 100000 } });
   assert.equal(out.kdf.iterations, 100000);
 });
 
-test('resolve() with primitive kdf override (e.g. kdf="oops") throws integer-validation error (covers deepMerge primitive overlay)', () => {
-  assert.throws(
-    () => resolve({}, { password: 'p', kdf: 'oops' }),
-    /kdf\.iterations must be an integer/
-  );
+test('resolve() rejects non-object and array KDF layers when encryption is enabled', () => {
+  for (const invalid of ['oops', false, 0, []]) {
+    assert.throws(() => get(invalid, defaultScrypt), /kdf must be an object/);
+    assert.throws(() => get(defaultScrypt, invalid), /kdf must be an object/);
+    assert.equal(resolve({ encrypt: { kdf: invalid } }, { password: null, kdf: invalid }), null);
+  }
+});
+
+test('a primitive decryptButton replaces the inherited object wholesale', () => {
+  const out = resolve({}, { password: 'p', decryptButton: false });
+  assert.equal(out.decryptButton, false);
 });
 
 // ---------------------------------------------------------------------------
