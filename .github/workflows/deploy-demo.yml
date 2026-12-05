@@ -36,7 +36,7 @@ jobs:
           && github.event.workflow_run.head_branch == 'master')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # For workflow_run, default checkout is the workflow file's branch (master).
           # Explicit ref is harmless and self-documenting.
@@ -71,7 +71,7 @@ jobs:
       # Cache ~/.npm manually: the demo site has no lockfile of its own.
       - name: Cache npm packages
         if: steps.freshness.outputs.stale != 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-demo-${{ hashFiles('package-lock.json', 'demo/package.json') }}
@@ -105,10 +105,10 @@ jobs:
         if: steps.freshness.outputs.stale != 'true'
         run: node scripts/verify-demo.js demo/public
 
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: steps.freshness.outputs.stale != 'true'
 
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: steps.freshness.outputs.stale != 'true'
         with:
           path: demo/public
