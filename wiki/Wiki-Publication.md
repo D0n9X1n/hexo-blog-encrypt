@@ -12,12 +12,17 @@ Agents load only the English files for routine context. Chinese files are read
 when editing or verifying translations. `CLAUDE.md` points to English pages
 only.
 
+The only exception to pairing is `_Sidebar.md`. GitHub uses one sidebar for both
+languages: English navigation starts expanded (`<details open>`), 中文 starts
+collapsed (`<details>`). Each group includes its own Home (`Home` or `Home-zh-CN`).
+The published sidebar is a byte-identical mirror, not generated navigation.
+
 ## Writing pages
 
 - Link other pages by bare page name, for example `[Security Model](Security-Model)`,
   never `Security-Model.md`.
 - Stay in the current language: English pages link English pages, Chinese pages
-  link `-zh-CN` pages. The only exception is the language-switch link under each
+  link `-zh-CN` pages. On topic pages the only exception is the language-switch link under each
   title.
 - Link repository files with absolute GitHub URLs; relative paths do not resolve
   on the wiki.

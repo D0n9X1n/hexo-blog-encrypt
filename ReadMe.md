@@ -1,25 +1,23 @@
 # hexo-blog-encrypt
 
-> Password-protect individual Hexo posts. Content is encrypted at build time
-> with AES-256-GCM and decrypted in the reader's browser with the Web Crypto
-> API. No server, no plaintext in the generated HTML.
+> Password-protect individual Hexo posts. Package v4.2.0 writes wire format 5 at build time; readers can unlock both new and older format 4 posts in the browser. No decryption server is required. Titles and abstracts remain public.
 
 **[▶ Live demo](https://d0n9x1n.github.io/hexo-blog-encrypt/)**: every demo password is `hello`.
 
 [![GitHub release](https://img.shields.io/github/v/release/D0n9X1n/hexo-blog-encrypt?include_prereleases&logo=github&label=release&color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
 [![npm](https://img.shields.io/npm/v/hexo-blog-encrypt?logo=npm&color=brightgreen)](https://www.npmjs.com/package/hexo-blog-encrypt)
 [![npm downloads](https://img.shields.io/npm/dm/hexo-blog-encrypt?logo=npm&label=downloads)](https://www.npmjs.com/package/hexo-blog-encrypt)
-[![License](https://img.shields.io/npm/l/hexo-blog-encrypt?color=brightgreen)](./LICENSE)
+[![License](https://img.shields.io/npm/l/hexo-blog-encrypt?color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/LICENSE)
 [![Tests](https://github.com/D0n9X1n/hexo-blog-encrypt/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/D0n9X1n/hexo-blog-encrypt/actions/workflows/test.yml)
 [![Coverage](https://img.shields.io/badge/server%20coverage-100%25-brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Development)
 [![Live Demo](https://img.shields.io/badge/demo-online-brightgreen?logo=github)](https://d0n9x1n.github.io/hexo-blog-encrypt/)
-[![Node](https://img.shields.io/node/v/hexo-blog-encrypt?logo=node.js&color=brightgreen)](./package.json)
+[![Node](https://img.shields.io/node/v/hexo-blog-encrypt?logo=node.js&color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/package.json)
 [![Hexo](https://img.shields.io/npm/dependency-version/hexo-blog-encrypt/peer/hexo?logo=hexo&label=hexo)](https://hexo.io/)
-[![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)](./package.json)
+[![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/package.json)
 [![npm provenance](https://img.shields.io/badge/npm-provenance-blue?logo=npm)](https://www.npmjs.com/package/hexo-blog-encrypt#provenance)
 [![GitHub stars](https://img.shields.io/github/stars/D0n9X1n/hexo-blog-encrypt?style=flat&logo=github)](https://github.com/D0n9X1n/hexo-blog-encrypt/stargazers)
 
-English · [中文说明](./ReadMe.zh.md) · [Wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki) · [Releases](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
+English · [中文说明](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.zh.md) · [Wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki) · [Releases](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
 
 ## Contents
 
@@ -37,13 +35,13 @@ English · [中文说明](./ReadMe.zh.md) · [Wiki](https://github.com/D0n9X1n/h
 
 | | |
 | --- | --- |
-| **Authenticated encryption** | [PBKDF2](https://www.rfc-editor.org/rfc/rfc8018)-SHA256 key derivation and [AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final). The GCM tag rejects wrong passwords and tampered ciphertext. |
-| **Native crypto only** | Node.js [`crypto`](https://nodejs.org/api/crypto.html) at build time, the browser [Web Crypto API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) at read time. No runtime dependencies. |
-| **Per-post keys** | Each post has its own 32-byte salt and 12-byte nonce, so one cracked post does not speed up attacks on the others. |
+| **Authenticated encryption** | scrypt derives the base key by default. HKDF-SHA256 separates per-envelope encryption and commitment outputs; [AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final) authenticates the Padmé-padded body. |
+| **No runtime dependencies** | Node.js [`crypto`](https://nodejs.org/api/crypto.html) at build time; bundled, strict-CSP-compatible JavaScript scrypt and [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) in the browser. |
+| **Per-post keys** | Each post gets a random 32-byte salt by default. The 12-byte nonce is freshly randomized for every encryption. |
 | **Front-matter or tag passwords** | Set `password:` on a post, or map tags to passwords in `_config.yml`. |
-| **Eight themes** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`. Add your own by dropping in one HTML file. |
+| **Eleven themes** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`, `minimal`, `card`, `terminal`. Add your own by dropping in one HTML file. |
 | **Scripts keep working** | Scripts inside a decrypted post run in document order. A `hexo-blog-decrypt` event fires when the post is revealed. |
-| **Privacy by default** | Passwords and keys are not stored unless you opt in with `autoSave`. |
+| **Privacy by default** | The plugin never saves the reader’s password. It persists a derived key in the browser only if `autoSave` is enabled. |
 | **Claude Code skill** | [`hexo-encrypt-toc`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/skills/hexo-encrypt-toc/SKILL.md) fixes any theme's table of contents for encrypted posts without leaking headings. |
 | **Tested** | 100% server line, branch and function coverage, plus Playwright end-to-end tests across every theme. |
 
@@ -131,62 +129,45 @@ encrypt: # hexo-blog-encrypt
     show: true
     text: Decrypt
 
-  # Cache the derived AES key in localStorage so reloads skip the password
-  # prompt. Default: false. Enable globally here or per post in front matter.
-  # Entries are stored under `hbe.v4.<page path>`.
+  # Remember this post's key on trusted devices. Default: false.
   autoSave: false
 
-  # Keep the PBKDF2 salt stable across clean builds for the same post
-  # permalink. Default: false. Useful with autoSave on Cloudflare Pages,
-  # Vercel, Netlify, GitHub Actions, and other platforms that rebuild
-  # generated HTML from a clean environment on every deploy.
-  #
-  # Only the salt is stable. The AES-GCM nonce stays random for every
-  # encryption to avoid nonce reuse. If the post permalink changes, the
-  # stable salt changes too, and the page's existing localStorage cache is
-  # invalidated.
+  # Keep the salt for a permalink across clean builds. Default: false.
   stableSalt: false
 
-  # PBKDF2 iteration count. Floor: 100_000. Recommended: 600_000 or more
-  # (OWASP 2023 for PBKDF2-SHA256). Values below the recommendation log a
-  # build warning. Default: 250_000.
   kdf:
-    iterations: 250000
+    algorithm: scrypt
+    N: 32768
+    r: 8
+    p: 3
 ```
 
-When `autoSave` reads a cached key, it compares the cached salt with the
-current page salt. A nonce change alone does not delete the cache up front;
-the browser tries the cached key with the current page nonce and ciphertext.
-If AES-GCM authentication fails, the cache entry is cleared and the visitor is
-asked for the password again.
+**Clean rebuilds.** On Cloudflare Pages, Vercel, Netlify or GitHub Actions, `stableSalt: true` can keep an `autoSave` entry usable across builds. If the permalink changes, the cache is invalidated. The nonce stays random for every encryption. The browser tries the cached key against the current envelope. If there is a commitment mismatch or AES-GCM authentication fails, the cache is cleared and the reader is prompted again.
 
-**Saved keys and their exposure.** A saved key lives in `localStorage` under
-`hbe.v4.<page path>` and unlocks that post on this device until it is removed.
-Any script running on the same origin (your theme, analytics, comment
-widgets, or an injected script) can read it, so enable `autoSave` only when
-you trust every script on the site. After a post is revealed with a saved
-key, a **Forget saved key** button above it deletes the entry. Turning
-`autoSave` off for a post deletes that post's saved key on the next visit,
-and leftover v3 `hexo-blog-encrypt:#…` entries are removed automatically.
+**Saved keys.** `autoSave` stores a non-extractable CryptoKey in IndexedDB (`hexo-blog-encrypt` / `keys`): format 5 saves an HKDF base key; format 4 saves an AES-GCM key. Upgrading purges old raw keys from localStorage; previously remembered readers enter their password once. There is no raw-key fallback. Manual unlock still works when storage is blocked. Same-origin scripts can use a key without exporting it, so leave caching off on shared devices and load only scripts you trust.
+
+After a cached unlock, use **Forget saved key**. Themes can also call `window.hexoBlogEncrypt.forget(target?)`, which defaults to the first post on the current page or accepts a nonempty storage id or connected post node. Its `Promise<boolean>` resolves to `true` only after the deletion transaction completes. Turning `autoSave` off clears the saved key for that post on the next visit.
 
 ### Option reference
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `password` | none | Encrypts the post. `""` disables encryption, including tag encryption. A matching tag entry without a password fails the build. |
-| `password: { env: NAME }` | none | Reads the password from environment variable `NAME` at build time (front matter, `encrypt.password` or `encrypt.tags[].password`). A missing or empty variable fails the build; the value is never logged or rendered. This keeps passwords out of config files, not out of plaintext Markdown you commit publicly. |
+| `password: { env: NAME }` | none | Reads the password from environment variable `NAME` at build time (front matter or `encrypt.tags[].password`). A missing or empty variable fails the build; the value is never logged or rendered. This keeps passwords out of config files, not out of plaintext Markdown you commit publicly. |
 | `abstract` | `Here's something encrypted…` | Excerpt shown on index and archive pages. |
 | `message` | `Hey, password is required here.` | Label of the password field. |
 | `wrong_pass_message` | `Oh, this is an invalid password…` | Inline error after a failed attempt. |
-| `theme` | `default` | One of the eight bundled themes. Unknown names fall back to `default` with a warning. |
+| `theme` | `default` | One of the 11 bundled themes. Unknown names fall back to `default` with a warning. |
 | `tags` | `[]` | `_config.yml` only. `{name, password}` pairs for tag encryption. |
 | `decryptButton.show` / `.text` | `true` / `Decrypt` | Visible submit button and its label. |
-| `autoSave` | `false` | Cache the derived key in `localStorage`. |
+| `autoSave` | `false` | Cache a non-extractable key in IndexedDB. |
 | `stableSalt` | `false` | Derive the salt from the permalink so cached keys survive clean rebuilds. |
-| `kdf.iterations` | `250000` | PBKDF2 iterations. Must be an integer of at least 100,000. |
+| `kdf.algorithm` | `scrypt` | Defaults to `N=32768, r=8, p=3`. [PBKDF2](https://www.rfc-editor.org/rfc/rfc8018) alternatives: `pbkdf2-sha256` (`iterations: 600000`) or `pbkdf2-sha512` (`iterations: 220000`). |
 | `silent` | `false` | Suppress build-time info logs. Warnings and errors still print. |
 | `wrong_hash_message` | `wrong_pass_message` | Deprecated alias. AES-GCM reports wrong passwords and tampering the same way. |
 | `template` | none | Deprecated alias of `theme`. |
+
+See [Configuration Reference](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Configuration-Reference) for algorithm inheritance, valid `kdf.N` / `r` / `p` combinations and `kdf.iterations` bounds.
 
 Boolean options (`autoSave`, `stableSalt`, `silent`, `decryptButton.show`) must be `true` or `false`. Quoted `"true"`/`"false"` are accepted with a warning; any other value fails the build.
 
@@ -301,7 +282,10 @@ Pick a theme per post with `theme:` in front matter, or for the whole site in
 [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) ·
 [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) ·
 [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) ·
-[xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
+[xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) ·
+[minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) ·
+[card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) ·
+[terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 To add a theme, see [Theme Authoring](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Theme-Authoring).
 
@@ -310,15 +294,9 @@ To add a theme, see [Theme Authoring](https://github.com/D0n9X1n/hexo-blog-encry
 Decryption uses Web Crypto (`crypto.subtle`), which requires a **secure
 context**: HTTPS or `http://localhost`.
 
-| Browser | Minimum | Tested |
-| --- | --- | --- |
-| Chromium / Edge | 92+ | Automated: Playwright Chromium in CI, Hexo 7 and 8 |
-| Firefox | 90+ | Automated: Playwright Firefox in CI |
-| Safari (macOS) | 14+ | Automated: Playwright WebKit in CI (WebKit engine, not Safari itself) |
-| Safari (iOS) | 14+ | Manual only |
+CI exercises Playwright Chromium, Firefox and WebKit with Hexo 7, and Chromium with Hexo 8. These are engine tests, not a minimum-version guarantee for native Safari or tests on physical iOS devices.
 
-Minimum versions come from Web Crypto and language feature support; CI runs
-the current Playwright builds, not these minimums.
+HTML references `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js`, both with SHA-384 subresource integrity. The JS path distinguishes builds with and without a source map. Deploy HTML and assets together without rewriting their bytes. Integrity assumes trusted HTML; it cannot protect a page replaced by a hostile host.
 
 On plain HTTP from a non-localhost host, `crypto.subtle` is `undefined`, so
 decryption cannot run; the post shows an "open this page over HTTPS" message
@@ -326,8 +304,10 @@ instead of the wrong-password error. Always serve production sites over HTTPS.
 
 ## Contributing
 
+Report suspected vulnerabilities privately using the [security policy](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md), not in a public issue.
+
 Issues and pull requests are welcome. Please read
-[CONTRIBUTING.md](./.github/CONTRIBUTING.md) and include reproduction steps,
+[CONTRIBUTING.md](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/.github/CONTRIBUTING.md) and include reproduction steps,
 logs and your configuration when reporting a bug.
 
 - [Architecture](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Architecture)
@@ -337,7 +317,7 @@ logs and your configuration when reporting a bug.
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/LICENSE)
 
 ## Thanks
 

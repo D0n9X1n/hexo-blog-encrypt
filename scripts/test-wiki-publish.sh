@@ -35,6 +35,7 @@ git -C "$wiki_repo" commit -q -m seed
 
 printf '# home\n' > "$source_dir/Home.md"
 printf '# 首页\n' > "$source_dir/Home-zh-CN.md"
+cp "$root/wiki/_Sidebar.md" "$source_dir/_Sidebar.md"
 printf '# current\n' > "$source_dir/Keep.md"
 printf 'not a wiki page\n' > "$source_dir/ignored.txt"
 
@@ -44,6 +45,7 @@ GITHUB_OUTPUT="$first_output" "$publisher" "$source_dir" "$wiki_repo" 0123456789
 [[ "$(git -C "$wiki_repo" branch --show-current)" == "master" ]] || fail "publisher changed branch"
 [[ -f "$wiki_repo/Home.md" ]] || fail "publisher omitted a new page"
 [[ -f "$wiki_repo/Home-zh-CN.md" ]] || fail "publisher omitted the Chinese page"
+cmp "$source_dir/_Sidebar.md" "$wiki_repo/_Sidebar.md" || fail "publisher did not mirror the sidebar bytes"
 [[ "$(<"$wiki_repo/Keep.md")" == "# current" ]] || fail "publisher did not update a page"
 [[ ! -e "$wiki_repo/Stale.md" ]] || fail "publisher retained a deleted page"
 [[ -f "$wiki_repo/image.png" ]] || fail "publisher removed a non-Markdown asset"
@@ -55,6 +57,7 @@ no_change_output="$tmp/no-change-output"
 GITHUB_OUTPUT="$no_change_output" "$publisher" "$source_dir" "$wiki_repo" 0123456789abcdef >/dev/null
 [[ "$(<"$no_change_output")" == "changed=false" ]] || fail "unchanged publish requested a push"
 [[ "$(git -C "$wiki_repo" rev-list --count HEAD)" == "2" ]] || fail "unchanged publish created a commit"
+cmp "$source_dir/_Sidebar.md" "$wiki_repo/_Sidebar.md" || fail "unchanged publish altered the sidebar bytes"
 
 rm "$source_dir/Keep.md"
 printf '# renamed\n' > "$source_dir/Renamed.md"
@@ -115,10 +118,10 @@ git -C "$checker_fixture" config user.email test@example.invalid
 git -C "$checker_fixture" commit -q -m fixture
 
 assert_checker_rejects() {
-  local name="$1" expected="$2" fixture="$tmp/$1"
-  shift 2
+  local name="$1" expected="$2" mutate="$3" fixture="$tmp/$1"
+  shift 3
   cp -R "$checker_fixture" "$fixture"
-  "$@" "$fixture"
+  "$mutate" "$fixture" "$@"
   git -C "$fixture" add wiki
   if (cd "$fixture" && python3 scripts/check-wiki.py >output 2>&1); then
     fail "checker accepted $name mutation"
@@ -147,6 +150,11 @@ mutate_mixed_language() {
   printf '\n## English\n\n## 中文\n' >> "$1/wiki/Getting-Started.md"
   printf '\n## English\n\n## 中文\n' >> "$1/wiki/Getting-Started-zh-CN.md"
 }
+mutate_untracked_sidebar() {
+  git -C "$1" rm -q --cached -- wiki/_Sidebar.md
+  # Keep the working copy, but don't re-stage it with the other fixture pages.
+  printf '/wiki/_Sidebar.md\n' >> "$1/.git/info/exclude"
+}
 mutate_missing_chinese_page() { rm "$1/wiki/Getting-Started-zh-CN.md"; }
 mutate_missing_english_page() { rm "$1/wiki/Getting-Started.md"; }
 mutate_heading_mismatch() {
@@ -170,8 +178,33 @@ mutate_unknown_link() { replace_fixture_text "$1" Getting-Started '](Configurati
 mutate_missing_home_english_link() { replace_fixture_text "$1" Home '](Wiki-Publication)' '](Getting-Started)'; }
 mutate_missing_home_chinese_link() { replace_fixture_text "$1" Home-zh-CN '](Wiki-Publication-zh-CN)' '](Getting-Started-zh-CN)'; }
 
+mutate_home_sidebar_link() { printf '\n[Sidebar](_Sidebar)\n' >> "$1/wiki/$2.md"; }
+
 (cd "$checker_fixture" && python3 scripts/check-wiki.py >/dev/null) || fail "checker rejected the repository wiki"
 
+assert_checker_rejects untracked-sidebar 'wiki/_Sidebar.md: required tracked sidebar is missing' mutate_untracked_sidebar
+for home in Home Home-zh-CN; do
+  language=English
+  [[ "$home" == Home ]] || language=简体中文
+  assert_checker_rejects "sidebar-missing-$home" "wiki/_Sidebar.md: $language block: missing link to $home" \
+    replace_fixture_text _Sidebar "]($home)" ']()'
+  assert_checker_rejects "$home-links-sidebar" 'cross-page link target does not exist: _Sidebar' \
+    mutate_home_sidebar_link "$home"
+done
+assert_checker_rejects mixed-sidebar 'unexpected English sidebar destination: Home-zh-CN' \
+  replace_fixture_text _Sidebar '](Home)' '](Home) [错](Home-zh-CN)'
+assert_checker_rejects unknown-sidebar 'unexpected 简体中文 sidebar destination: Missing-Page' \
+  replace_fixture_text _Sidebar '](Home-zh-CN)' '](Home-zh-CN) [未知](Missing-Page)'
+assert_checker_rejects sidebar-self-link 'unexpected English sidebar destination: _Sidebar' \
+  replace_fixture_text _Sidebar '](Home)' '](Home) [Sidebar](_Sidebar)'
+assert_checker_rejects nonbare-sidebar 'unexpected English sidebar destination: Home#top' \
+  replace_fixture_text _Sidebar '](Home)' '](Home) [Top](Home#top)'
+assert_checker_rejects closed-english-sidebar 'invalid sidebar blocks' \
+  replace_fixture_text _Sidebar '<details open>' '<details>'
+assert_checker_rejects mislabeled-sidebar 'invalid sidebar blocks' \
+  replace_fixture_text _Sidebar '<summary><b>简体中文</b></summary>' '<summary><b>English</b></summary>'
+assert_checker_rejects nested-sidebar 'invalid sidebar blocks' \
+  replace_fixture_text _Sidebar '](Home)' $'](Home)\n<details>\n[Home](Home)\n</details>'
 assert_checker_rejects mixed-language 'wiki/Getting-Started.md: legacy language marker' mutate_mixed_language
 assert_checker_rejects missing-chinese-page 'missing language counterpart: Getting-Started-zh-CN' mutate_missing_chinese_page
 assert_checker_rejects missing-english-page 'missing language counterpart: Getting-Started' mutate_missing_english_page

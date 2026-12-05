@@ -39,7 +39,11 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-test('wiki/Theme-Authoring.md exists and encodes the v4 one-file theme drop contract', () => {
+require('./helpers/release-contracts').registerReleaseContracts({
+  test, assert, fs, path, repoRoot, read, load: require('js-yaml').load,
+});
+
+test('wiki/Theme-Authoring.md exists and encodes the one-file theme drop contract', () => {
   assert.ok(fs.existsSync(themesDoc), 'wiki/Theme-Authoring.md must exist');
   const body = read(themesDoc);
   assert.ok(
@@ -59,7 +63,7 @@ test('wiki/Theme-Authoring.md exists and encodes the v4 one-file theme drop cont
   for (const attrName of REQUIRED_DATA_ATTR_NAMES) {
     assert.ok(
       body.includes(attrName),
-      `wiki/Theme-Authoring.md must reference v4 data attribute "${attrName}"`
+      `wiki/Theme-Authoring.md must reference data attribute "${attrName}"`
     );
   }
   // The v3 IIFE was removed in v4; the doc must NOT advertise it as the
@@ -146,7 +150,10 @@ test('Both READMEs document stableSalt clean-build autoSave semantics', () => {
         /stableSalt/,
         /Default:\s*false|default[^.\n]*(?:false|OFF|off)/i,
         /autoSave/,
-        /derived AES key/i,
+        /non-extractable CryptoKey/i,
+        /HKDF base key/i,
+        /format 4[^.\n]*AES-GCM key/i,
+        /commitment mismatch/i,
         /nonce[^.\n]*random|random[^.\n]*nonce/i,
         /Cloudflare Pages/,
         /Vercel/,
@@ -162,7 +169,10 @@ test('Both READMEs document stableSalt clean-build autoSave semantics', () => {
         /stableSalt/,
         /默认[:：]?\s*false|默认[^.\n]*(?:OFF|关闭|false)/i,
         /autoSave/,
-        /AES 密钥/,
+        /不可导出的 CryptoKey/,
+        /HKDF 基础密钥/,
+        /格式 4[^。\n]*AES-GCM 密钥/,
+        /承诺值不匹配/,
         /nonce[^.\n]*随机|随机[^.\n]*nonce/i,
         /Cloudflare Pages/,
         /Vercel/,
@@ -508,3 +518,152 @@ for (const n of ['minimal', 'card', 'terminal']) {
     assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
   });
 }
+
+// Check each translation against the same wire, asset and navigation contracts.
+const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
+const THEME_LABELS = THEME_NAMES.map(n => `\`${n}\``);
+const POLICY = 'https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md';
+const SERVED = ['css/hbe.<hex10>.css', 'lib/hbe.<hex10>.js', 'SHA-384'];
+const KDF_DEFAULTS = ['scrypt', '32768', 'pbkdf2-sha256', '600000', 'pbkdf2-sha512', '220000'];
+const GALLERY = THEME_NAMES.map(n => `](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/${n}/)`);
+
+function documents(body, ...facts) {
+  for (const fact of facts) assert.ok(body.includes(fact), `missing ${fact}`);
+}
+
+function wikiPair(page, check) {
+  for (const suffix of ['', '-zh-CN']) {
+    const file = `${page}${suffix}.md`;
+    try {
+      check(read(path.join(repoRoot, 'wiki', file)), suffix);
+    } catch (cause) {
+      throw new Error(`${file}: ${cause.message}`, { cause });
+    }
+  }
+}
+
+test('wiki publication describes the unpaired bilingual navigation mirror', () => {
+  wikiPair('Wiki-Publication', (body, zh) => {
+    documents(body, '_Sidebar.md', '<details open>', '<details>', 'Home', 'Home-zh-CN', zh ? '逐字节' : 'byte-identical');
+  });
+});
+
+test('security model separates envelope authentication from host and offline threats', () => {
+  wikiPair('Security-Model', (body, zh) => {
+    documents(body, POLICY, ...KDF_DEFAULTS, 'HKDF-SHA256', '92', 'Padmé', 'XSS', 'IndexedDB', 'CryptoKey', zh ? '离线' : 'offline');
+    assert.doesNotMatch(body, /please open a GitHub issue|请提交 GitHub issue/i);
+  });
+});
+
+test('architecture distinguishes package inputs, integrity of emitted assets, and the two readers', () => {
+  wikiPair('Architecture', body => documents(body, ...SERVED, 'lib/hbe.style.css', 'lib/hbe.bundle.js', 'sourceMappingURL', 'IIFE',
+    'data-hbe-format="5"', 'HKDF', 'Padmé', 'IndexedDB', 'CryptoKey', 'AES-GCM', '92'));
+});
+
+test('configuration reference lists bounded KDF profiles and still-supported aliases', () => {
+  wikiPair('Configuration-Reference', (body, zh) => {
+    documents(body, ...KDF_DEFAULTS, '8192–262144', '1–32', '1–16', '100000–10000000', 'log2(N) < 16*r', '128*r*N ≤ 128 MiB', 'N*r*p ≤ 1048576', ...THEME_LABELS, 'IndexedDB', 'v4.2.0');
+    for (const [old, current] of [['wrong_hash_message', 'wrong_pass_message'], ['template', 'theme']]) {
+      const row = body.split('\n').find(l => l.startsWith(`| \`${old}\` |`));
+      assert.ok(row?.includes(`\`${current}\``));
+      assert.match(row, zh ? /弃用/ : /deprecated/i);
+      assert.doesNotMatch(row, /removed|移除/);
+    }
+  });
+});
+
+test('theme gallery links every shipped prompt and documents actual template tokens', () => {
+  wikiPair('Themes', body => {
+    documents(body, ...GALLERY, ...REQUIRED_PLACEHOLDERS, 'PLACEHOLDERS', 'src/server/template.js', '--hbe-accent',
+      'prefers-color-scheme', '[data-theme="dark"]', '.dark-mode', '[data-user-color-scheme="dark"]', '[data-theme="light"]', 'prefers-reduced-motion');
+    assert.doesNotMatch(body, /__abstract__|__message__|__decrypt_button__|ALLOWED_SLOTS/);
+  });
+});
+
+test('theme authoring describes the format 5 wrapper and accessible styling in both languages', () => {
+  wikiPair('Theme-Authoring', body => {
+    documents(body, ...REQUIRED_PLACEHOLDERS, ...REQUIRED_DATA_ATTR_NAMES, ...THEME_LABELS,
+      'scrypt', 'PBKDF2', 'IndexedDB', 'role="alert"', 'aria-hidden="true"', ':focus-visible', 'prefers-reduced-motion');
+    assert.doesNotMatch(body, /aria-live="polite"|250000/);
+    assert.ok(body.split('\n').length <= 200);
+  });
+});
+
+test('home introduces the sidebar, current defaults and tested engines without losing navigation', () => {
+  wikiPair('Home', (body, suffix) => {
+    documents(body, '`_Sidebar.md`', 'scrypt', 'IndexedDB', ...THEME_LABELS, 'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8',
+      `](Wiki-Publication${suffix})`, 'hexo-encrypt-toc');
+    assert.doesNotMatch(body, /\]\(_Sidebar/);
+  });
+});
+
+test('troubleshooting diagnoses stale assets and forgets keys without exporting them', () => {
+  wikiPair('Troubleshooting', body => {
+    documents(body, 'data-hbe-format="5"', ...SERVED, 'IndexedDB', '`keys`', 'window.hexoBlogEncrypt.forget(target?)', 'Promise<boolean>', POLICY);
+    assert.doesNotMatch(body, /localStorage\.getItem|exportKey\s*\(/);
+  });
+});
+
+test('FAQ distinguishes encrypted body from metadata and bundle budget from transfer size', () => {
+  wikiPair('FAQ', (body, zh) => {
+    documents(body, ...KDF_DEFAULTS, ...SERVED, '16 KiB', 'abstract', '<!-- more -->', zh ? '前后' : 'both sides', 'IndexedDB');
+    assert.doesNotMatch(body, /250[ ,_]000|\b30 ms|5 KB/);
+  });
+});
+
+test('getting started verifies an encrypted format 5 build and points to its eleven-theme gallery', () => {
+  wikiPair('Getting-Started', (body, suffix) => documents(body, 'v4.2.0', 'data-hbe-format="5"', suffix ? '格式 4' : 'format 4',
+    'grep', 'public/', 'abstract', '<!-- more -->', '11', `](Themes${suffix})`, `](Configuration-Reference${suffix})`));
+});
+
+test('development documents the release tooling and independent CI matrices', () => {
+  wikiPair('Development', body => documents(body, 'release-tooling', 'scripts/test-resolve-gh-pkg-ref.sh', 'Node 18', 'node --test',
+    'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8', '11'));
+});
+
+test('browser support describes tested engines, CSP-safe scrypt and optional storage', () => {
+  wikiPair('Browser-Support', body => {
+    documents(body, 'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8', 'JavaScript', 'scrypt', 'CSP', 'IndexedDB', 'HTTPS', 'Web Crypto');
+    assert.doesNotMatch(body, /Safari[^\n]*14\+|iOS Safari ≥/);
+  });
+});
+
+test('release procedure retries only matching tags and separates demo verification from registry gates', () => {
+  wikiPair('Release-Process', body => {
+    documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
+      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', '^4.0.3', '^4.2.0', 'css/hbe.style.css',
+      'demo/source/assets/script-order-widget.js', '#279', 'SHA-384', '11', 'data-hbe-format="5"');
+    assert.doesNotMatch(body, /gh workflow run publish-gh-packages\.yml --ref master|npm@\^11/);
+  });
+});
+
+test('both README entry points link every theme and explain the package and integrity boundary', () => {
+  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+    const body = read(path.join(repoRoot, name));
+    documents(body, 'v4.2.0', ...GALLERY, ...KDF_DEFAULTS, ...SERVED, 'IndexedDB', 'hexoBlogEncrypt.forget', POLICY);
+    assert.doesNotMatch(body, /250[ ,_]000|Native crypto only|只用原生密码学/);
+  }
+});
+
+test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
+  documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
+});
+
+test('upgrade guidance separates legacy read limits from new build limits', () => {
+  wikiPair('Getting-Started', (body, zh) => {
+    documents(body, '2147483647', '100000–10000000', '16 MiB', 'IndexedDB', zh ? '旧版脚本' : 'Older bundles');
+  });
+});
+
+test('password guidance does not advertise encrypt.password alone as a filter trigger', () => {
+  wikiPair('Configuration-Reference', body => {
+    const passwordRow = body.split('\n').find(line => line.startsWith('| `password` |'));
+    assert.ok(passwordRow?.includes('tags[].password'));
+    assert.ok(!passwordRow.includes('encrypt.password'), 'filter requires a post password or a matching tag');
+  });
+  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+    const row = read(path.join(repoRoot, name)).split('\n').find(line => line.startsWith('| `password: { env: NAME }`'));
+    assert.ok(row?.includes('encrypt.tags[].password'));
+    assert.ok(!row.includes('`encrypt.password`'), `${name}: the environment lookup is not an encryption trigger`);
+  }
+});

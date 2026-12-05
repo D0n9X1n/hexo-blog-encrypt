@@ -12,7 +12,7 @@ npm install --save hexo-blog-encrypt
 yarn add hexo-blog-encrypt
 ```
 
-The plugin requires **Node.js ≥ 18** (uses `crypto.webcrypto` and `structuredClone`). Hexo ≥ 5 is supported (verified against Hexo 7).
+The plugin requires **Node.js ≥ 18** (uses `crypto.webcrypto` and `structuredClone`). Hexo ≥ 5 is supported (tested with Hexo 7 and 8).
 
 > 💡 **Provenance attestation.** Every release since v4.0.0 is published
 > to npmjs with a signed [provenance](https://docs.npmjs.com/generating-provenance-statements)
@@ -24,7 +24,7 @@ The plugin requires **Node.js ≥ 18** (uses `crypto.webcrypto` and `structuredC
 The same release is also mirrored to **GitHub Packages** under the
 scoped name `@d0n9x1n/hexo-blog-encrypt`. This is purely for
 discoverability (it shows up on the repo's "Packages" sidebar) — the
-contents are identical to the npmjs.com release. To use the mirror,
+runtime files match the npmjs.com release, with scoped package metadata. To use the mirror,
 add this to your project's `.npmrc`:
 
 ```
@@ -47,10 +47,10 @@ Add a `password:` field to any post's front matter:
 title: My First Encrypted Post
 date: 2024-01-01 12:00:00
 password: hello
+abstract: A locked diary entry.
 ---
 
-Public preview text — anything before the `<!-- more -->` cut is shown
-in feeds and the password screen.
+The first private sentence is orchid-note.
 
 <!-- more -->
 
@@ -58,6 +58,8 @@ This part is encrypted.
 
 The secret is **butterfly**.
 ```
+
+The entire body on both sides of `<!-- more -->` is encrypted. The title and `abstract` are public; index and archive pages show that abstract, not the first paragraph.
 
 ## 3. Build and preview
 
@@ -67,8 +69,8 @@ hexo clean && hexo generate && hexo server
 
 Open the post in your browser. You'll see:
 
-- A password prompt with the **abstract** + **message** text
-- A "Decrypt" button (v4 default; can be hidden — see [Configuration Reference](Configuration-Reference))
+- A password prompt labeled with the **message** text
+- A "Decrypt" button (visible by default; can be hidden — see [Configuration Reference](Configuration-Reference))
 - An empty content area below
 
 Type `hello` → click **Decrypt** (or press Enter) → the secret reveals.
@@ -76,14 +78,14 @@ Type `hello` → click **Decrypt** (or press Enter) → the secret reveals.
 ## 4. Verify the static HTML is encrypted
 
 ```bash
-grep -r "butterfly" public/    # should NOT find a match
-grep -r "hbeData" public/      # SHOULD find your post — proves encryption ran
+grep -rE 'orchid-note|butterfly' public/  # should find neither sentence
+# Inspect the generated post for its format marker and hbeData envelope:
+grep -rl 'data-hbe-format="5"' public/
 ```
 
-If `grep` finds the plaintext, encryption did not run on that post. Check:
-- The post has `password:` (not empty string) in its front matter
-- `_config.yml` doesn't set `encrypt:` to a non-object value
-- No build error was logged
+If either sentence appears, do not deploy. Check for a nonempty post password and for search indexes, feeds or themes copying plaintext. A format marker proves the filter ran, not that other files are leak-free.
+
+**Upgrading.** Package v4.2.0 writes format 5 but still reads existing format 4 posts, including their legacy PBKDF2 iteration range (1–2147483647). Rebuilding writes format 5: PBKDF2 must use 100000–10000000 iterations and the UTF-8 plaintext must fit within 16 MiB. An old configuration may need adjustment. Older bundles cannot read the new format, so deploy HTML, CSS and JS together. Upgrading purges old raw keys; previously remembered readers enter their password once, then `autoSave`, if enabled, uses IndexedDB.
 
 ## 5. Configure site-wide defaults
 
@@ -114,7 +116,7 @@ Any post tagged `diary` is now encrypted with `diary-secret`. See [Tag-Based Enc
 
 ## Next steps
 
-- Browse the 8 built-in [Themes](Themes)
+- Browse the 11 built-in prompts in the [Themes gallery](Themes)
 - Wire up [Callbacks & MathJax](Callbacks-and-MathJax) for syntax highlighting / math after decryption
 - Read the [Security Model](Security-Model) to understand what is and isn't protected
 - If your theme shows a table of contents, install the `hexo-encrypt-toc` Claude Code skill to fix it for encrypted posts: see [Encrypted TOC](Encrypted-TOC)

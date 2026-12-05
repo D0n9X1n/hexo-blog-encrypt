@@ -3,7 +3,7 @@
 [简体中文](Release-Process-zh-CN)
 
 This is the **maintainer-facing** release procedure. End users install
-the published package per [`Getting-Started`](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started)
+the published package per [`Getting-Started`](Getting-Started)
 in the wiki — they don't need to read this.
 
 ## Where the package lives
@@ -11,7 +11,7 @@ in the wiki — they don't need to read this.
 | Registry | Name | Auth | Audience |
 | --- | --- | --- | --- |
 | **npmjs.com** (canonical) | `hexo-blog-encrypt` | OIDC trusted publishing | All end users. This is the install path advertised in the README. |
-| **GitHub Packages** (mirror) | `@d0n9x1n/hexo-blog-encrypt` | `GITHUB_TOKEN` | Discoverability only — populates the repo's "Packages" sidebar. Identical tarball, scoped name. |
+| **GitHub Packages** (mirror) | `@d0n9x1n/hexo-blog-encrypt` | `GITHUB_TOKEN` | Discoverability only — populates the repo's "Packages" sidebar. Same runtime files, scoped package metadata. |
 
 Both publish flows run **with provenance** (`npm publish --provenance`)
 so the attestation proves the tarball was built from this repo at the
@@ -32,6 +32,8 @@ with `Closes #N` so they appear under "Resolved issues" (see
 2. **`package.json` `version`** — should already match the tag from your
    bump commit; the workflow re-verifies.
 
+**v4.2.0 demo handoff.** This documentation/tooling change keeps `demo/package.json` at `^4.0.3` and the deployment check for `css/hbe.style.css`, so the demo still builds against the published package. In the release PR, switch to `^4.2.0` and remove the v4.1 localStorage fallback in `demo/source/assets/script-order-widget.js`. Close [#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279) there: check all 11 generated theme posts for `data-hbe-format="5"`, an encrypted envelope and no leaked body. Follow the HTML references to the hashed CSS and JS and compare the exact SHA-384 of each asset’s served bytes with its full `integrity` value; file existence is not enough.
+
 Run `npm test`, `npm pack --dry-run --json > pack.json`, and
 `node build/verify-pack.js pack.json` before pushing. Keep the generated
 `pack.json` and the built bundle out of commits (`package-lock.json` is
@@ -39,7 +41,7 @@ committed; CI installs with `npm ci`). Merge the release changes
 only after the `Tests` workflow passes; create the tag from that exact commit.
 
 > **Heads-up: deploy-demo can fail before publication.** The Pages deploy
-> runs `npm install` against the demo site, which now wants
+> runs `npm install` against the demo site. After the release PR it needs
 > `hexo-blog-encrypt@^X.Y.Z` from npmjs — and that version doesn't
 > exist yet. This is expected. Retrigger deploy-demo once the release
 > workflow has published (see step 3 under Post-publish).
@@ -154,22 +156,21 @@ The release tooling has offline tests that run in the `Tests` workflow's
 ```sh
 python3 scripts/release-issues_tests.py
 bash scripts/test-release-notes.sh
+bash scripts/test-resolve-gh-pkg-ref.sh
 ```
 
 `scripts/` is not in `package.json` `files`, so none of this ships in the npm
 tarball.
 
-## Backfilling the GH Packages mirror
+## Retrying the GH Packages mirror
 
-If a tag already exists but `publish-gh-packages.yml` didn't run for it
-(e.g. the workflow was added later), dispatch it manually:
+Retry from the release tag only if the tagged commit itself contains the hardened workflow:
 
 ```sh
-gh workflow run publish-gh-packages.yml --ref master -f tag=vX.Y.Z
+gh workflow run publish-gh-packages.yml --ref vX.Y.Z
 ```
 
-The workflow checks out the requested tag, applies the same scope
-rewrite, and publishes. If the version is already present, it skips.
+The optional `-f tag=vX.Y.Z` must match the event tag, and that tag must resolve to the same commit as the event. Do not dispatch from master to select another tag. Cross-commit historical backfill is not supported, even for an unpublished version. An already published version is skipped; if the workflow needs a fix, release a new patch from the corrected commit rather than moving the tag.
 
 ## Auth setup (one-time)
 
@@ -196,12 +197,7 @@ No setup. The workflow uses the auto-provided `GITHUB_TOKEN` with
 
 ## npm CLI version requirement
 
-OIDC trusted publishing **and** provenance attestations both require
-**npm CLI ≥ 11.5.1**. Node 20 ships with npm 10.x, so both publish
-workflows include an explicit `npm install -g npm@^11` step. If that
-step disappears, `npm publish --provenance` fails with `ENEEDAUTH`
-(npm 10 doesn't know how to do the OIDC dance, so it falls back to
-checking for a token that isn't there).
+Both registry publish jobs use **Node 24** and install exactly `npm@11.21.3`. The trusted-publishing floors are Node **22.14.0** and npm **11.5.1**; these are publishing requirements, not runtime requirements for a Hexo site. Do not rely on the bundled CLI or a floating major range.
 
 ## Why scoped name on GitHub Packages?
 
@@ -225,7 +221,7 @@ name (see Getting Started for the install snippet).
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `ENEEDAUTH` from `npm publish` in release.yml | npm CLI < 11.5.1 (the `npm install -g npm@^11` step is missing or failed), OR trusted publisher misconfigured on npmjs.com | Verify the upgrade step ran; double-check the trusted-publisher fields match exactly (workflow filename `release.yml`, no environment). |
+| `ENEEDAUTH` from `npm publish` in release.yml | npm CLI < 11.5.1 (the `npm install -g npm@11.21.3` step is missing or failed), OR trusted publisher misconfigured on npmjs.com | Verify the upgrade step ran; double-check the trusted-publisher fields match exactly (workflow filename `release.yml`, no environment). |
 | `github-release` job fails at "Generate release notes" | GitHub API error/rate limit, missing `issues: read` / `pull-requests: read`, or a shallow checkout | npm is already published — re-run only the failed `github-release` job; a re-run uses the same tagged commit, not newer master changes. |
 | An issue is missing from "Resolved issues" | Its PR or commit did not use a closing keyword (`Closes #N`), or it was closed by hand | Link issues with `Closes #N` in future PRs; manual closures appear only in the unverified section. |
 | `release.yml` fails at "Verify demo references published package" | `demo/package.json` still says `file:..` | Fix the manifest before tagging a new version; a re-run uses the same tagged commit. |

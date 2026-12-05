@@ -2,7 +2,7 @@
 
 [English](Themes)
 
-插件自带 8 个揭示动画主题. 它们只有 CSS 不同: 密码输入框的结构 (密码框, 按钮, 错误提示区) 在所有主题中完全相同, 因此任何主题都能配合任何功能使用 (按钮, autoSave, 回调, …).
+插件自带 11 种密码提示框。它们共用解密器、表单和错误处理，只改变文章解锁前的外观。
 
 ## 主题展示 (在线演示)
 
@@ -18,6 +18,9 @@
 | `up`      | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) |
 | `wave`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) |
 | `xray`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) |
+| `minimal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
+| `card`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
+| `terminal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
 ## 选择主题
 
@@ -41,30 +44,20 @@ theme: xray
 
 单篇文章的设置会覆盖全站设置.
 
-## 主题之间有什么不同
+## 调整主题外观
 
-主题是位于 `lib/hbe.<theme>.html` 的 HTML/CSS 包. 它们控制:
+提示框使用 `lib/hbe.<theme>.html` 和共用的样式表。可在站点 CSS 中覆盖 `--hbe-accent`、`--hbe-ink`、`--hbe-surface` 等自定义属性，例如 `.hbe-container { --hbe-radius: 0.5rem; }`。主题不会改变加密格式、表单配置或解锁后正文的样式。
 
-- **揭示动画**: 加密外壳如何过渡到解密后的正文 (淡入, 滑动, 闪烁等)
-- **视觉样式**: 密码输入框的颜色, 内边距, 字体排版
+调色板默认跟随系统的 `prefers-color-scheme`，也支持 `[data-theme="dark"]`、`.dark`、`.dark-mode` 和 `[data-user-color-scheme="dark"]`。用 `[data-theme="light"]` 或 `[data-user-color-scheme="light"]` 可指定浅色。默认颜色在预期背景上经过对比度测试；自定义颜色后请重新检查。保留 `:focus-visible` 焦点指示和 `prefers-reduced-motion` 减少动态效果的设置。
 
-它们 **不会** 改变:
+## 添加自己的主题
 
-- 数据格式 (所有主题使用相同的 v4 密文布局)
-- 浏览器端 bundle (`lib/hbe.bundle.js` 与主题无关)
-- 配置结构
-- 解密后文章的外观: 文章显示后, 应用的是你平常的 Hexo 主题样式
+复制 `lib/hbe.default.html` 为 `lib/hbe.<name>.html`，在配置中指定 `theme: <name>`。保留 [`src/server/template.js`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/src/server/template.js) 的 `PLACEHOLDERS` 表识别的全部占位符：
 
-## 添加你自己的主题
+- `{{hbeFormat}}`, `{{hbeWrongPassMessage}}`, `{{hbeWrongHashMessage}}`, `{{hbeKdfIterations}}`, `{{hbeAutoSave}}`
+- `{{hbeMessage}}`, `{{hbeButtonClass}}`, `{{hbeButtonText}}`
+- `{{hbeSalt}}`, `{{hbeNonce}}`, `{{hbeEncryptedData}}`
 
-1. 将 `lib/hbe.default.html` 复制为 `lib/hbe.<your-name>.html`.
-2. 编辑标记 / CSS. 保持 **插槽标记** 不变 (`__abstract__`, `__message__`, `__decrypt_button__` 等): 服务端模板引擎会在构建时填充它们.
-3. 在配置中引用它: `theme: your-name`.
+## 主题契约测试
 
-插槽列表记录在 `src/server/template.js#ALLOWED_SLOTS` 中 (渲染器唯一接受的白名单).
-
-如果你做了值得分享的主题, 欢迎提交 PR: 我们很喜欢新主题.
-
-## 主题约定测试
-
-每个自带主题都由 e2e 测试套件 (`tests/e2e/theme-contract.spec.js`) 针对 v4 数据格式进行测试. 要在不破坏 CI 的情况下新增主题, 请为每个主题生成一篇 fixture 文章: 参见 `tests/helpers/buildSite.js#materializePosts`. 测试框架通过 `hbe.<name>.html` 文件名模式自动发现主题.
+`tests/helpers/buildSite.js` 按文件名发现主题并为每个主题创建测试文章。运行 `npm test` 验证格式 5 的加密、解锁和表单契约。各属性的含义和无障碍要求见[主题开发](Theme-Authoring-zh-CN)。

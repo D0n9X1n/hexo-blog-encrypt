@@ -16,9 +16,9 @@ That's it. No submodules, no extra steps.
 
 | Command | What it runs |
 | --- | --- |
-| `npm test` | Lint + server tests (`tests/server/*.test.js`, `tests/docs.test.js`) + Playwright e2e against all 8 themes. The full suite CI runs. |
+| `npm test` | Lint + server tests (`tests/server/*.test.js`, `tests/docs.test.js`, `tests/skills.test.js`) + Playwright e2e against all 11 themes. CI additionally checks the wiki and release tooling. |
 | `npm run lint` | ESLint (flat config, `eslint.config.js`) over the whole repo except `demo/` and build outputs. |
-| `npm run test:server` | Server-side Node tests only. Fast (no browser). |
+| `npm run test:server` | Node server, docs and skill tests with a 100% server coverage gate (no browser). |
 | `npm run test:e2e` | Playwright e2e only. Spins up a real Hexo build of `tests/fixtures/hexo-site/`, serves it, drives Chromium, Firefox and WebKit (`--project=chromium` to run one). |
 | `npm run build` | Rebuild the browser bundle (`lib/hbe.bundle.js`) via esbuild. Runs as `prepack` automatically before `npm publish`. |
 
@@ -48,6 +48,7 @@ pass before merging or releasing.
 | --- | --- |
 | `lint-and-server` | Node 18, 20, 22, 24, 26 with the Hexo 7 fixture, plus Node 24 with Hexo 8. Lint runs once (Node 22). Node 18 runs plain `node --test` without the coverage gate, because c8 and ESLint need Node 20.19+. |
 | `e2e` | Chromium, Firefox and WebKit against the Hexo 7 fixture, plus Chromium against Hexo 8; two shards each. |
+| `release-tooling` | Offline tests: `python3 scripts/release-issues_tests.py` for issue provenance, `bash scripts/test-release-notes.sh` for release notes, and `bash scripts/test-resolve-gh-pkg-ref.sh` for the mirror’s tag/commit checks. |
 
 CI installs the root with `npm ci` from the committed `package-lock.json`.
 The fixture site has no lockfile: CI sets its `hexo` dependency to the

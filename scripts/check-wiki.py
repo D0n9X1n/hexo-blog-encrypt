@@ -10,6 +10,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 CHINESE_SUFFIX = "-zh-CN"
+SIDEBAR = PurePosixPath("wiki/_Sidebar.md")
 LEGACY_MARKERS = frozenset({"## English", "## 中文"})
 HEADING_PATTERN = re.compile(r"^(#{1,6})[ \t]+")
 LINK_PATTERN = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
@@ -161,6 +162,32 @@ def validate_home_links(
         errors.append(f"{path}: missing link to {stem}")
 
 
+def validate_sidebar(text: str, page_stems: set[str], errors: list[str]) -> None:
+    """Require exactly two language blocks, each linking its complete set of pages."""
+    blocks = text.strip().split("</details>")
+    if len(blocks) != 3 or blocks[-1]:
+        errors.append(f"{SIDEBAR}: invalid sidebar blocks: expected two closed details blocks")
+        return
+    for block, opener, language, chinese in (
+        (blocks[0], "<details open>", "English", False),
+        (blocks[1], "<details>", "简体中文", True),
+    ):
+        lines = block.strip().splitlines()
+        header = [opener, f"<summary><b>{language}</b></summary>"]
+        body = lines[2:]
+        if lines[:2] != header or any(
+            re.search(r"</?(?:details|summary)\b", line, re.I) for line in body
+        ):
+            errors.append(f"{SIDEBAR}: invalid sidebar blocks: expected {' '.join(header)} without nesting")
+            continue
+        expected = {stem for stem in page_stems if stem.endswith(CHINESE_SUFFIX) == chinese}
+        actual = {target for _, target in link_targets(body)}
+        for target in sorted(actual - expected):
+            errors.append(f"{SIDEBAR}: unexpected {language} sidebar destination: {target}")
+        for stem in sorted(expected - actual):
+            errors.append(f"{SIDEBAR}: {language} block: missing link to {stem}")
+
+
 def main() -> int:
     """Validate paired language files, structure, links, and navigation."""
     sys.stdout.reconfigure(encoding="utf-8")
@@ -182,12 +209,19 @@ def main() -> int:
     pages = [
         path
         for path in tracked
-        if path.suffix == ".md" and len(path.parts) == 2
+        if path.suffix == ".md" and len(path.parts) == 2 and path != SIDEBAR
     ]
     if not pages:
         errors.append("wiki: no tracked Markdown pages found")
 
     page_stems = {path.stem for path in pages}
+    if SIDEBAR not in tracked:
+        errors.append(f"{SIDEBAR}: required tracked sidebar is missing")
+    elif not (root / SIDEBAR).is_file():
+        errors.append(f"{SIDEBAR}: tracked sidebar is missing from the working tree")
+    else:
+        validate_sidebar((root / SIDEBAR).read_text(encoding="utf-8"), page_stems, errors)
+
     lines_by_path: dict[PurePosixPath, list[str]] = {}
     for path in pages:
         if not (root / path).is_file():

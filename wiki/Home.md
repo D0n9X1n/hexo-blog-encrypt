@@ -2,36 +2,38 @@
 
 [简体中文](Home-zh-CN)
 
-> Encrypt individual Hexo blog posts at build time. Readers enter a password and decrypt client-side via the Web Crypto API. Zero server. Zero plaintext on disk after the build.
+> Encrypt individual Hexo blog posts at build time. Readers enter a password and decrypt client-side via the Web Crypto API. No decryption server. Titles and abstracts remain public.
 
 [**🔗 Live demo**](https://d0n9x1n.github.io/hexo-blog-encrypt/) · [**📦 npm**](https://www.npmjs.com/package/hexo-blog-encrypt) · [**📝 Source**](https://github.com/D0n9X1n/hexo-blog-encrypt) · [**📋 Releases**](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
 
 ---
 
-## What you get in v4
+## What you get in v4.2.0
 
 | | |
 |---|---|
-| **Crypto** | PBKDF2-SHA256 key derivation + **AES-256-GCM** authenticated encryption (Node.js `crypto` server-side, Web Crypto in the browser). The GCM auth tag detects ciphertext tampering — no separate HMAC needed. |
-| **Per-post salt + nonce** | Every encrypted post gets a fresh 32-byte salt and 12-byte nonce. Two posts with identical content + password produce different ciphertexts. |
-| **8 themes** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray` — see the [Themes gallery](Themes). |
+| **Crypto** | Writes format 5 with scrypt by default, HKDF-SHA256 and AES-256-GCM. Older format 4 posts still unlock. |
+| **Per-post salt + nonce** | By default each build picks a fresh 32-byte salt. The 12-byte nonce is always freshly randomized. |
+| **11 themes** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`, `minimal`, `card`, `terminal` — see the [Themes gallery](Themes). |
 | **Optional Decrypt button** | Visible click-to-decrypt button alongside the password field. Configurable label. |
-| **Optional `autoSave`** | Off by default. Opt in to cache the derived key in `localStorage` so reloads skip the prompt. |
+| **Optional `autoSave`** | Off by default. Saves a non-extractable key in IndexedDB so reloads can skip the prompt on a trusted device. |
 | **Optional `stableSalt`** | Off by default. Derives the salt from the post permalink so it stays stable across clean rebuilds — keeps `autoSave` caches valid on Cloudflare Pages / Vercel / Netlify / GitHub Actions. Nonce stays random. See [Security Model](Security-Model#deterministic-salt-stablesalt-opt-in). |
 | **Tag-based encryption** | Define a `{name, password}` registry in `_config.yml`; matching post tags get encrypted with the registry password. |
 | **Decryption callback** | `window.addEventListener('hexo-blog-decrypt', fn)` — re-init MathJax / hljs / TOC / etc. after the post reveals. |
 | **Claude Code skill** | [`hexo-encrypt-toc`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/skills/hexo-encrypt-toc/SKILL.md) lets Claude Code fix any theme's table of contents for encrypted posts without leaking headings. See [Encrypted TOC](Encrypted-TOC). |
-| **Tested** | 100 % server coverage on Node 18–26 and Hexo 7/8, plus Playwright end-to-end tests on Chromium, Firefox and WebKit across all 8 themes. |
+| **Tested** | Playwright exercises all 11 themes on Chromium, Firefox and WebKit with Hexo 7, and on Chromium with Hexo 8. The server suite has a 100% coverage gate (plain tests on Node 18). |
 
 ---
 
 ## Pick your path
 
+Use the language groups in the wiki sidebar (`_Sidebar.md`), or start with a guide below.
+
 **New here?** → [Getting Started](Getting-Started) — install + first encrypted post in 60 seconds.
 
 **Need a config option?** → [Configuration Reference](Configuration-Reference) — every key, every default.
 
-**Want a custom look?** → [Themes](Themes) — 8 built-in themes + how to roll your own.
+**Want a custom look?** → [Themes](Themes) — 11 built-in themes + how to roll your own.
 
 **Embedding JS / MathJax / hljs?** → [Callbacks & MathJax](Callbacks-and-MathJax) — the `hexo-blog-decrypt` event with worked examples.
 
@@ -39,7 +41,7 @@
 
 **How safe is this, really?** → [Security Model](Security-Model) — what is and isn't protected.
 
-**Decryption silently fails?** → [Browser Support](Browser-Support) and [Troubleshooting](Troubleshooting).
+**Cannot unlock a post?** → [Browser Support](Browser-Support) and [Troubleshooting](Troubleshooting).
 
 **Have a question?** → [FAQ](FAQ).
 

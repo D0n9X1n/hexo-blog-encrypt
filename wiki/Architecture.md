@@ -11,9 +11,9 @@ browser bundle is built with esbuild (no runtime bundler).
 
 | Path | Role |
 | --- | --- |
-| `index.js` | Hexo entry point. Registers config defaults, the `hexo-blog-encrypt` filter on `after_post_render`, and the asset generators that emit `css/hbe.style.css` + `lib/hbe.<hash10>.js`. Thin shim over `src/server/index.js`. |
-| `src/server/` | Server-side composition. See [Server modules](#server-modules) below. |
-| `src/browser/` | Browser-side composition. Single esbuild bundle output to `lib/hbe.bundle.js`; emitted at deploy time as `lib/hbe.<hash10>.js` for cache-busting. |
+| `index.js` | Hexo entry point. Registers config defaults, the `hexo-blog-encrypt` filter on `after_post_render`, and the asset generators that emit `css/hbe.<hex10>.css` + `lib/hbe.<hex10>.js`. Thin shim over `src/server/index.js`. |
+| `src/server/` | Server-side composition. See [Server modules](#server-modules-srcserver) below. |
+| `src/browser/` | Browser-side composition. Single esbuild bundle output to `lib/hbe.bundle.js`; emitted at deploy time as `lib/hbe.<hex10>.js` for cache-busting. |
 | `lib/hbe.<theme>.html` | Per-theme HTML wrappers. **One file = one theme** — auto-discovered at filter time. See [Theme Authoring](Theme-Authoring). |
 | `lib/hbe.style.css` | Single stylesheet shared by every theme. |
 | `tests/` | Real-Hexo + Playwright e2e harness. `npm test` runs lint + server tests + e2e. |
@@ -28,10 +28,10 @@ browser bundle is built with esbuild (no runtime bundler).
 | Module | Responsibility |
 | --- | --- |
 | `index.js` | Composition root — wires config + crypto + template + generator into the Hexo filter callback. |
-| `config.js` | Deep-merge of `hexo.config.encrypt` with per-post front-matter; KDF-iterations floor; strict boolean options; `{ env: NAME }` password resolution; localized defaults from post/site language; `wrong_hash_message` → `wrong_pass_message` defaulting. Tag-registry lookup (and the fail-closed missing-tag-password check) lives in `index.js`. |
-| `crypto.js` | Async PBKDF2-SHA256 (libuv thread pool) → AES-256-GCM; owns the single server-side `DEFAULT_ITERATIONS`. Per-post 32-byte salt + 12-byte nonce. With `stableSalt: true`, the salt is derived from the post permalink; the nonce is still random for every encryption. |
+| `config.js` | Deep-merge of `hexo.config.encrypt` with per-post front-matter; algorithm-aware KDF cost inheritance and bounds; strict boolean options; `{ env: NAME }` password resolution; localized defaults from post/site language; `wrong_hash_message` → `wrong_pass_message` defaulting. Tag-registry lookup (and the fail-closed missing-tag-password check) lives in `index.js`. |
+| `crypto.js` | Runs asynchronous password derivation, HKDF and AES-256-GCM encryption. `format.js` defines the header, bounded KDF profiles and padding rules used by both writer and reader. |
 | `template.js` | Single allowlist of 11 `{{hbe…}}` placeholders + per-placeholder render mode (attr-escape / text-escape / hex-validated). The contract every theme HTML satisfies. |
-| `generator.js` | Hexo asset generator. Emits `css/hbe.style.css` + content-hashed `lib/hbe.<hex10>.js`. The hex10 is `sha256(bundle).slice(0, 10)`. When `lib/hbe.bundle.js.map` exists it is emitted as `lib/hbe.<hex10>.js.map` and the bundle's `sourceMappingURL` is rewritten to that name; otherwise the comment is stripped. |
+| `generator.js` | Hashes `lib/hbe.style.css` and `lib/hbe.bundle.js` with SHA-256 for ten-hex-digit asset names. The low bit of the JS name distinguishes builds with/without a source map; `sourceMappingURL` is rewritten to `hbe.<hex10>.js.map` or stripped. HTML `integrity` values are SHA-384 over the **emitted CSS and JS bytes**, not the filename hashes. |
 | `logger.js` | Hexo logger adapter with a verbosity gate; warnings and errors remain visible. |
 
 ## Browser bundle (`src/browser/`)
@@ -42,40 +42,20 @@ file is **not** committed; it's regenerated on `npm run build` and on
 
 | Layer | What it does |
 | --- | --- |
-| `readWireFormat()` | Reads `data-hbe-format` from `#hexo-blog-encrypt`. Bails if not `"4"`. Then reads salt / nonce / kdf-iterations / wpm / auto-save from `data-*` attributes. |
-| `deriveKey()` | `crypto.subtle.importKey('raw', utf8(password))` → `crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations, hash:'SHA-256' }, …, AES-GCM, 256)`. |
-| `decrypt()` | `crypto.subtle.decrypt({ name:'AES-GCM', iv:nonce }, key, ciphertextWithTag)`. |
-| `bootstrap()` / `handleSubmit()` | Wires `#hbeForm`; optionally saves the derived key, reveals the decrypted DOM, then dispatches `hexo-blog-decrypt` with `detail.mode`. Cache keys are `hbe.v4.` + pathname + query, not a URL hash. |
+| `wire.js` | Validates wrapper fields and the envelope header; rejects invalid costs or sizes before derivation. |
+| `crypto.js` | Format 5 uses bundled JavaScript scrypt or Web Crypto PBKDF2, followed by HKDF and AES-GCM. Format 4 uses PBKDF2-SHA256 and AES-GCM. |
+| `main.js` / `storage.js` | Initialize each form once. A successful manual or cached unlock reveals the post and dispatches `hexo-blog-decrypt` with `detail.mode`. |
 | `swapInDecryptedDOM()` | Attaches inert content, restores scripts in document order, and waits for external load/error events (15-second deadline each) before the decrypt callback. Explicit `async` scripts load independently. Inline modules retain native asynchronous execution and do not delay the callback. |
 
-## Wire format (v4)
+## Wire format and key cache
 
-Browser ↔ server contract is the seven `data-*` attributes on the
-`#hexo-blog-encrypt` wrapper plus the `<script id="hbeData">` body. The
-exact attribute / placeholder table is in [Theme Authoring](Theme-Authoring);
-the bundle gates on `data-hbe-format="4"` and refuses to attempt
-decryption against any other value, so changing the wire format requires
-bumping the version byte and the bundle in lockstep.
+Package v4.2.0 writes `data-hbe-format="5"` and still reads format 4 posts. [Theme Authoring](Theme-Authoring) maps the seven wrapper attributes and `#hbeData` to their placeholders. The format 5 hex envelope contains, in order, a 16-byte header, 32-byte commitment, ciphertext and 16-byte GCM tag. The 32-byte salt and 12-byte nonce travel in separate attributes.
 
-`stableSalt` is server-side only and does not add an eighth `data-*`
-attribute. When enabled, `src/server/index.js` derives the 32-byte salt
-from the namespace `hexo-blog-encrypt:v4:stableSalt:` plus a NUL separator
-and the post permalink. If the permalink changes, the stable salt changes and any
-existing `autoSave` cache for that page is invalidated.
+The writer length-prefixes the UTF-8 body and applies Padmé padding before encryption. From the password-derived base key, HKDF-SHA256 derives independent encryption and commitment outputs per envelope. GCM binds 92 bytes of AAD: header, salt, nonce and commitment, in that order. The reader checks the commitment and tag before stripping padding or revealing text.
 
-For `autoSave`, the browser cache entry keeps `{ version, dk, salt,
-nonce }` for v4 schema compatibility. On load, the browser clears the
-entry when the cached salt differs from the current `data-salt`. It does
-not clear solely because the cached nonce differs; decryption always uses
-the current page's `data-nonce` and ciphertext. If AES-GCM authentication
-fails, the cache is cleared and the password form remains visible.
+`autoSave` is off by default. When enabled, IndexedDB (`hexo-blog-encrypt` / `keys`) stores a non-extractable CryptoKey bound to the post id, format, salt and KDF parameters. The id is pathname plus query, with a position suffix for the second and subsequent posts on one page. Format 5 saves an HKDF base key; format 4 saves an AES-GCM key. Previously saved raw keys are purged, not migrated.
 
-The Playwright e2e suite (`tests/e2e/decryption.spec.js`) guards this
-clean-rebuild path directly: with `stableSalt` + `autoSave` on, it seeds
-the cache, simulates a rebuild (same salt, fresh nonce + ciphertext via the
-server crypto) over the reload, and asserts the cached key still
-auto-decrypts (`mode="cached"`); a companion test asserts the salt-change
-self-heal re-prompts.
+`stableSalt` affects only the server and defaults off. Enabling it derives the salt from the permalink; changing the permalink invalidates the cache. Every encryption still uses a fresh random nonce. The browser uses the cached key with the current envelope, not an old nonce or ciphertext; a commitment mismatch or authentication failure evicts it and leaves the password form visible.
 
 ## Code conventions
 
@@ -87,8 +67,7 @@ self-heal re-prompts.
   Existing encrypted posts in the wild must still decrypt with the same
   password against the new bundle, OR the wire-format byte must bump.
 - **Both READMEs in lockstep.** `ReadMe.md` and `ReadMe.zh.md` carry the
-  same headings in the same order — the docs test guards this for the
-  "Why upgrade" section.
+  same headings in the same order.
 - **Tarball whitelist.** `package.json`'s `files` field limits the npm
   tarball to `index.js` + `src/server/` + `lib/`, plus package metadata,
   README and license files. Server sources are required at runtime. Do not ship

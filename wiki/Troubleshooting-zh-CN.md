@@ -16,20 +16,19 @@ window.isSecureContext   // false → 问题就在这里
 
 **解决:** 通过 HTTPS 提供服务. 测试时 `http://localhost:4000/` 可以使用 (安全上下文豁免), 而 `http://192.168.1.10:4000` 这样的局域网 IP 不行.
 
-### 原因 2: 数据格式不匹配 (浏览器从 v4 / v3 客户端看到 v3 / v5 页面)
+### 原因 2: 数据格式不匹配
 
 脚本包会拒绝解密未知的数据格式版本. 在页面源码中检查:
 
 ```html
-<div id="hexo-blog-encrypt" data-hbe-format="4" ...>
+<div id="hexo-blog-encrypt" data-hbe-format="5" ...>
 ```
 
-v4 应为上面这样. 如果是 `"3"` 或缺失, 说明你拿到的是旧构建遗留的过期密文.
+v4.2.0 写入格式 5，也支持读取格式 4 文章。旧脚本无法解锁格式 5。请同时部署 HTML 和配套资源，不要手动修改版本属性。
 
 **解决:**
 ```bash
-rm -rf public db.json
-hexo generate
+hexo clean && hexo generate
 ```
 
 如果使用了 CDN: 重新构建后清除 CDN 缓存.
@@ -40,6 +39,8 @@ hexo generate
 
 **解决 (单个读者):** DevTools → Application → Service Workers → Unregister.
 **解决 (全站):** 提升 service worker 版本号, 让所有访客重新获取.
+
+在 Network / Console 中检查 HTML 引用的 `css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`。若出现 404 或 SHA-384 完整性错误，应重新部署同一构建的文件并清理过期 CDN 缓存。发布后不要再压缩或改写资源，也不要禁用 `integrity` 来绕过错误。
 
 ## 症状: 正确的密码被判定为错误
 
@@ -61,7 +62,7 @@ password: 'hello'
 
 ### 原因 3: KDF 迭代次数不匹配
 
-每篇文章都内嵌了构建时使用的迭代次数, 所以通常会自行恢复. 但如果你手动编辑发布后的 HTML 并修改 `data-kdf-iterations`, 解密就会失败. 不要这样做.
+格式 5 的头中保存 KDF 及其参数。`data-kdf-iterations` 必须与头中的 scrypt `N` 或 PBKDF2 迭代次数一致。应从源文件重新构建，而不是编辑输出的 HTML。
 
 ## 症状: 构建报错提到 DataCloneError
 
@@ -71,19 +72,7 @@ password: 'hello'
 
 ## 症状: 构建警告 KDF 迭代次数
 
-```
-WARN  hexo-blog-encrypt: kdf.iterations=250000 is below the OWASP-recommended 600_000.
-```
-
-这是默认值, 不是错误. 插件发出警告是为了引导你使用更强的 PBKDF2 设置. 提高迭代次数:
-
-```yaml
-encrypt:
-  kdf:
-    iterations: 600000
-```
-
-代价: 在 2024 年的笔记本上解密约需 75 ms, 而不是约 30 ms. 如果想不提高迭代次数又屏蔽警告, 只能 fork, 没有 `silentKdf` 开关 (这个警告是有意为之).
+成本警告表示所选参数低于建议值，而不是默认配置有误。删除自定义 `kdf` 可恢复默认 scrypt 配置。如果有意使用 PBKDF2，请选择对应的哈希并检查迭代次数。越界是构建错误，不是警告；有效范围见[配置参考](Configuration-Reference-zh-CN)。
 
 ## 症状: 构建警告 wrong_hash_message 已弃用
 
@@ -91,7 +80,7 @@ encrypt:
 WARN  hexo-blog-encrypt: "wrong_hash_message" is deprecated under v4 ...
 ```
 
-在 AES-GCM 下, 密码错误与密文被篡改在密码学上无法区分. 两条提示现在相同. 要消除警告, 请从配置和文章信息头中删除 `wrong_hash_message`; 如需自定义错误提示, 请设置 `wrong_pass_message`.
+密码错误与信封被修改时，读者看到的是同一个错误提示。 要消除警告, 请从配置和文章信息头中删除 `wrong_hash_message`; 如需自定义错误提示, 请设置 `wrong_pass_message`.
 
 ## 症状: 按标签加密的文章以明文发布
 
@@ -119,9 +108,7 @@ YAML / Hexo 在一些意想不到的地方区分大小写. `tags: [Diary]` 与 `
 
 ## 症状: `npm install hexo-blog-encrypt` 体积很大 / 很慢
 
-不应该这样. 发布的 tarball 有 22 个文件, 打包后约 32 KB. 如果看到 > 1 MB, 说明你那边出了问题 (例如从 git ref 而不是 npm registry 安装, 这会拉取包括 demo 和测试在内的整个仓库).
-
-**解决:** 确认 `package.json` 中写的是 `"hexo-blog-encrypt": "^4.0.0"`, 而不是 `"hexo-blog-encrypt": "github:D0n9X1n/hexo-blog-encrypt"`.
+确认安装的是 npm registry 中的 `hexo-blog-encrypt`，而不是 git 引用。发布包包含运行时服务端模块、模板、CSS 和浏览器脚本，不包含 demo 或测试。不要用整个仓库的体积来估计访问者的下载量。
 
 ## 症状: 自动保存在重新加载后失效
 
@@ -143,7 +130,9 @@ autoSave: true
 ---
 ```
 
-缓存键的命名空间为 `hbe.v4.<url-hash>`, 可在 DevTools → Application → Local Storage 中查看. 缓存保存的是**派生密钥** (不是密码), 因此即使 localStorage 内容被窃取, 仍需破解 AES-GCM 才能还原明文.
+确认浏览器允许在 IndexedDB 数据库 `hexo-blog-encrypt` 的 `keys` 仓库中保存不可导出的 CryptoKey。升级会删除旧版的原始密钥，不会回退到 localStorage；原来自动解锁的读者需重新输入一次密码。禁用 IndexedDB 不影响手动解锁。若每次部署后又提示输入，请检查 `stableSalt`、permalink 和 KDF 是否改变；只有 nonce 改变不会使缓存失效。承诺值不匹配或 GCM 认证失败会清除缓存。
+
+要清除已保存的密钥，使用缓存解锁后的“忘记已保存的密钥”按钮，或调用 `window.hexoBlogEncrypt.forget(target?)`。默认目标是当前页面的第一篇文章，也可传入非空存储 id 或仍连接在文档中的文章节点。返回 `Promise<boolean>`：只有删除事务完成才为 `true`，存储不可用或事务中止为 `false`。这不会收回已显示的正文。
 
 ## 症状: 解密成功但布局错乱
 
@@ -152,6 +141,8 @@ autoSave: true
 **解决 (主题侧):** 在 CSS 选择器中加入 `.hbe-decrypted-content`, 或将样式作用域限定到文章的外层容器.
 
 ## 仍未解决?
+
+疑似安全漏洞请按[安全策略](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md)私下报告。普通使用问题可以公开提交，请使用虚构密码和无敏感内容的最小示例。切勿分享真实文章、密钥或包含秘密的日志。
 
 在 <https://github.com/D0n9X1n/hexo-blog-encrypt/issues> 提交 issue, 并附上:
 
