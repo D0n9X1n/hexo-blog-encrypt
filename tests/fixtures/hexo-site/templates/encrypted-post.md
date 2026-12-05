@@ -23,4 +23,4 @@ const x = 42;
 
 ![](/images/x.svg)
 
-<script>window.__seenScript = true;</script>
+<script nonce="hbe-demo">window.__seenScript = true;</script>

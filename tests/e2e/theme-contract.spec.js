@@ -11,16 +11,10 @@
 //   - The password-input element (`<input ... id="hbePass">`) is rendered
 //   - Zero unsubstituted `{{hbe…}}` placeholders remain
 
-const fs = require('fs');
-const path = require('path');
-
 const { test, expect } = require('./fixtures');
 const { discoverThemes } = require('../helpers/buildSite');
 
-const THEMES_FILE = path.join(__dirname, '.themes.json');
-const themes = fs.existsSync(THEMES_FILE)
-  ? JSON.parse(fs.readFileSync(THEMES_FILE, 'utf8'))
-  : discoverThemes();
+const themes = discoverThemes();
 
 const REQUIRED_DATA_ATTRS = [
   'data-hbe-format',
