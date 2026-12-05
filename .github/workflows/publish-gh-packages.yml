@@ -84,16 +84,18 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
-      - name: Setup Node.js 20 (GitHub Packages registry, scope @d0n9x1n)
+      - name: Setup Node.js 24 (GitHub Packages registry, scope @d0n9x1n)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
           registry-url: 'https://npm.pkg.github.com'
           scope: '@d0n9x1n'
 
-      - name: Upgrade npm to a version that supports OIDC + provenance
-        # Node 20 ships with npm 10.x; provenance attestations need >= 11.5.1.
-        run: npm install -g npm@^11
+      - name: Install pinned publishing CLI
+        run: npm install -g npm@11.21.3
+
+      - name: Verify installed publishing toolchain
+        run: node scripts/check-publish-versions.js "$(node --version)" "$(npm --version)"
 
       - name: Install dependencies
         # Tags before the lockfile was committed (backfill via

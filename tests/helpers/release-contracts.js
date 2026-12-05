@@ -64,6 +64,44 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     }
   });
 
+  test('publishing accepts only numeric release versions at or above both floors', () => {
+    const check = (...versions) => spawnSync(process.execPath, ['scripts/check-publish-versions.js', ...versions], { cwd: repoRoot, encoding: 'utf8' });
+    for (const versions of [['v22.14.0', '11.5.1'], ['24.0.0', '11.10.0'], ['v22.14.1', '12.0.0']]) {
+      const result = check(...versions);
+      assert.equal(result.status, 0, result.stderr);
+    }
+    for (const versions of [['v22.9.99', '11.5.1'], ['v22.13.99', '12.0.0'], ['v21.99.99', '11.5.1'], ['24.0.0', '11.5.0'], ['24.0.0', '10.99.99'],
+      ['v24', '11.5.1'], ['24.0.0', '11.x.9'], ['v24.0.0-rc.1', '11.5.1'], ['24.0.0', '11.5.1+build'], ['24.0.0', '011.5.1'], []]) {
+      const result = check(...versions);
+      assert.equal(result.status, 1, versions.join(' '));
+      assert.ok(result.stderr.trim());
+    }
+  });
+
+  test('only registry publish jobs upgrade npm and verify installed tool versions before the project install', () => {
+    const publishFiles = ['release.yml', 'publish-gh-packages.yml'];
+    for (const name of workflowFiles) {
+      for (const [id, { steps }] of Object.entries(workflow(name).jobs)) {
+        const upgrade = steps.findIndex(s => /npm install -g npm@/.test(s.run));
+        const check = steps.findIndex(s => s.run?.includes('scripts/check-publish-versions.js'));
+        if (!publishFiles.includes(name) || id !== 'publish') {
+          assert.equal(upgrade, -1, `${name}: ${id}`);
+          assert.equal(check, -1, `${name}: ${id}`);
+          continue;
+        }
+        const setup = steps.findIndex(s => s.uses?.startsWith('actions/setup-node@'));
+        assert.equal(String(steps[setup].with['node-version']), '24', name);
+        const install = steps.findIndex(s => /npm (?:ci\b|install (?!-g))/.test(s.run));
+        assert.ok(setup < upgrade && upgrade < check && check < install, name);
+        assert.equal(steps[upgrade].run, 'npm install -g npm@11.21.3');
+        assert.equal(steps[check].run, 'node scripts/check-publish-versions.js "$(node --version)" "$(npm --version)"');
+        for (const i of [setup, upgrade, check, install]) assert.equal(steps[i].if, undefined);
+      }
+    }
+    const cache = workflow('release.yml').jobs.publish.steps.find(s => s.uses?.startsWith('actions/cache@'));
+    for (const key of ['key', 'restore-keys']) assert.ok(cache.with[key].includes('node24-'));
+  });
+
   test('weekly root updates cover npm and GitHub Actions', () => {
     const config = load(source('.github', 'dependabot.yml'));
     assert.equal(config.version, 2);
