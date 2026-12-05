@@ -640,7 +640,8 @@ for (const kind of ['omitted', 'null', 'empty', 'literal', 'abort']) {
   });
 }
 
-for (const kind of ['descendant', 'article', 'string', 'detached', 'invalid', 'shadow', 'outside', 'document', 'foreign', 'text']) {
+for (const kind of ['descendant', 'article', 'text', 'formClobber', 'string', 'detached', 'invalid',
+  'shadow', 'shadowPlain', 'foreign', 'domParser', 'outside', 'document']) {
   test(`forget target: ${kind}`, async ({ page }) => {
     await recordDecryptEvents(page);
     await page.goto(MULTI);
@@ -665,15 +666,22 @@ for (const kind of ['descendant', 'article', 'string', 'detached', 'invalid', 's
           article.querySelector('.hbe-decrypted-content').append(text);
           return forget(text);
         }
+        case 'formClobber': {
+          const form = document.createElement('form');
+          form.innerHTML = '<input name="closest"><input name="querySelector"><input name="nodeType"><input name="parentElement">';
+          article.querySelector('.hbe-decrypted-content').append(form);
+          return forget(form);
+        }
         case 'string': return forget('/multi-posts/#1');
         case 'invalid': return forget({ nodeType: 1, isConnected: true, closest: () => article.querySelector('#hexo-blog-encrypt') });
         case 'detached':
           if (window.lockedBravo.isConnected) throw Error('expected detached Bravo');
           return forget(window.lockedBravo);
-        case 'shadow': {
-          const host = document.body.appendChild(document.createElement('div'));
-          const el = document.createElement('div');
-          el.className = 'hbe-container';
+        case 'shadow':
+        case 'shadowPlain': {
+          const host = article.querySelector('.hbe-decrypted-content').appendChild(document.createElement('div'));
+          const el = document.createElement('button');
+          if (kind === 'shadow') el.className = 'hbe-container';
           host.attachShadow({ mode: 'open' }).append(el);
           return forget(el);
         }
@@ -684,11 +692,12 @@ for (const kind of ['descendant', 'article', 'string', 'detached', 'invalid', 's
           const frame = document.body.appendChild(document.createElement('iframe'));
           return forget(frame.contentDocument.body);
         }
-        default: return forget(document.head);
+        case 'domParser': return forget(new DOMParser().parseFromString('<p>x</p>', 'text/html').body);
+        case 'outside': return forget(document.head);
       }
     }, kind);
-    const rejected = ['detached', 'invalid', 'shadow'].includes(kind);
-    const base = ['outside', 'document', 'foreign', 'text'].includes(kind);
+    const rejected = ['detached', 'invalid', 'shadow', 'shadowPlain', 'foreign', 'domParser'].includes(kind);
+    const base = ['outside', 'document'].includes(kind);
     expect(result).toBe(!rejected);
     expect(await savedKeys(page)).toEqual(rejected ? both : base ? [both[1]] : [MULTI]);
 

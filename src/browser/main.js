@@ -69,11 +69,21 @@ function storageId(index = 0) {
 function forget(target) {
   if (target == null || target === '') return storage.clear(storageId());
   if (typeof target === 'string') return storage.clear(target);
-  // Use the native getter to accept nodes from other realms but not lookalikes.
+  let wrapper;
   try {
-    if (!Object.getOwnPropertyDescriptor(Node.prototype, 'isConnected').get.call(target)) return Promise.resolve(false);
+    if (!Node.prototype.contains.call(document, target)) return Promise.resolve(false);
+    const find = el => Element.prototype.closest.call(el, WRAPPER) || Element.prototype.querySelector.call(el, WRAPPER);
+    if (target === document) {
+      wrapper = Document.prototype.querySelector.call(document, WRAPPER);
+    } else {
+      // Try the native methods first: named form controls can mask even parentElement.
+      try {
+        wrapper = find(target);
+      } catch (_notElement) {
+        wrapper = target.parentElement && find(target.parentElement);
+      }
+    }
   } catch (_error) { return Promise.resolve(false); }
-  const wrapper = (target.closest && target.closest(WRAPPER)) || (target.querySelector && target.querySelector(WRAPPER));
   if (!wrapper) return storage.clear(storageId());
   const index = wrapperIndex(wrapper);
   return index < 0 ? Promise.resolve(false) : storage.clear(storageId(index));
