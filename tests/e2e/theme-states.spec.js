@@ -160,3 +160,69 @@ for (const name of discoverThemes()) {
     if (['surge', 'wave', 'xray'].includes(name)) await expect(page.locator('.hbe-graphic')).toBeHidden();
   });
 }
+
+for (const name of discoverThemes()) {
+  test('reader preferences ' + name, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' });
+    await page.goto(`/encrypted-${name}/`);
+    await page.keyboard.press('Tab');
+    const capabilities = await page.evaluate(() => {
+      const rules = [...document.styleSheets]
+        .filter((s) => s.href && /\/css\/hbe\.[a-f0-9]{10}\.css$/.test(new URL(s.href).pathname))
+        .flatMap((s) => [...s.cssRules]);
+      const block = (query) => rules.find((r) => r.type === CSSRule.MEDIA_RULE && r.conditionText.replace(/\s/g, '') === query);
+      const has = (query, selector, prop, value) =>
+        [...(block(query)?.cssRules || [])].some((r) => r.selectorText?.includes(selector) && r.style.getPropertyValue(prop).trim() === value);
+      const reduce = '(prefers-reduced-motion:reduce)';
+      const forced = '(forced-colors:active)';
+      return {
+        reduce: matchMedia(reduce).matches,
+        forced: matchMedia(forced).matches,
+        motionCSS: has(reduce, '::after', 'animation-name', 'none'),
+        systemCSS: has(forced, '.hbe-graphic', 'display', 'none') && has(forced, '::after', 'border-inline-end-color', 'transparent'),
+      };
+    });
+    expect(capabilities).toEqual({ reduce: true, forced: true, motionCSS: true, systemCSS: true });
+    const m = await page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      const f = q('input');
+      const b = q('.hbe-button');
+      const g = q('svg');
+      const l = q('label');
+      const x = q('.hbe-input');
+      const s = (e, p) => getComputedStyle(e, p);
+      const system = (k) => {
+        const el = document.createElement('span');
+        el.style.cssText = 'forced-color-adjust:none;color:' + k;
+        document.body.append(el);
+        const c = s(el).color;
+        el.remove();
+        return c;
+      };
+      f.focus();
+      const focus = [s(f).outlineColor, s(f).outlineWidth, s(f).outlineOffset, s(f).borderBottomColor];
+      f.value = 'dots';
+      f.dispatchEvent(new Event('input'));
+      f.form.setAttribute('aria-busy', 'true');
+      b.setAttribute('aria-busy', 'true');
+      b.disabled = f.disabled = true;
+      const spin = s(b, '::after');
+      return {
+        active: matchMedia('(forced-colors:active)').matches,
+        focus,
+        expected: [system('Highlight'), '3px', '3px', system('FieldText')],
+        wash: s(x, '::before').display,
+        motion: [s(l).animationName, s(l).transform, s(x, '::before').transitionDuration, g ? s(g.firstElementChild).animationName : 'none', spin.animationName],
+        cue: [s(f).outlineStyle, s(f).outlineColor, spin.content, spin.borderTopColor, spin.borderInlineEndColor],
+        sys: [system('Highlight'), system('ButtonText')],
+        svg: g ? s(g).display : 'none',
+      };
+    });
+    expect(m.active).toBe(true);
+    expect(m.focus).toEqual(m.expected);
+    expect(m.motion).toEqual(['none', 'none', '0s', 'none', 'none']);
+    expect(m.cue).toEqual(['double', m.sys[0], '""', m.sys[1], 'rgba(0, 0, 0, 0)']);
+    expect(m.svg).toBe('none');
+    if (name === 'default' || name === 'up') expect(m.wash).toBe('none');
+  });
+}

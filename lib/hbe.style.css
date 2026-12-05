@@ -410,3 +410,73 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
   border: 1px dashed var(--hbe-rule);
   cursor: not-allowed;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .hbe-input:is(:focus-within, .hbe-input--filled) :is(label, path) {
+    animation: none;
+    transform: none;
+  }
+
+  .hbe-input::before,
+  .hbe-input label,
+  .hbe-graphic path {
+    transition: none;
+  }
+
+  .hbe-button[aria-busy="true"]::after {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hbe-container,
+  .hbe-forget {
+    --hbe-surface: ButtonFace;
+    --hbe-ink: FieldText;
+    --hbe-rule: FieldText;
+    --hbe-accent: Highlight;
+    --hbe-well: Canvas;
+    --hbe-error: CanvasText;
+  }
+
+  .hbe-container .hbe-input .hbe-input-field:not(:disabled),
+  .hbe-container .hbe-form .hbe-input-field:disabled {
+    forced-color-adjust: none;
+    color: FieldText;
+    background: Field;
+    border: 1px solid FieldText;
+  }
+
+  .hbe-container .hbe-input-field:focus-visible,
+  .hbe-forget :focus-visible,
+  .hbe-button:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  form.hbe-form[aria-busy="true"] .hbe-input-field:disabled {
+    outline: 3px double Highlight;
+    color: FieldText;
+    -webkit-text-fill-color: FieldText;
+  }
+
+  .hbe-graphic,
+  .hbe-input-default::before,
+  .hbe-input-up::before {
+    display: none;
+  }
+
+  .hbe-button,
+  .hbe-forget-button,
+  .hbe-button[aria-busy="true"] {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+  }
+
+  .hbe-button[aria-busy="true"]::after {
+    border-color: ButtonText;
+    border-inline-end-color: transparent;
+  }
+}
