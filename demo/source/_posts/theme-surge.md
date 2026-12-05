@@ -17,7 +17,7 @@ This is the public preview text for the **surge** theme. The encrypted body is b
 
 The password for this post is `hello`.
 
-The `surge` theme animates the unlock with a surging slide-in.
+The `surge` theme frames the password field with a filled curve that shifts on focus.
 
 > The secret phrase is **the eagle has landed**.
 

@@ -17,7 +17,7 @@ This is the public preview text for the **wave** theme. The encrypted body is be
 
 The password for this post is `hello`.
 
-The `wave` theme animates the unlock with a wave/ripple effect.
+The `wave` theme draws a wave under the password field that moves on focus.
 
 > The secret phrase is **the eagle has landed**.
 

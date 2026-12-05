@@ -1,8 +1,8 @@
 # Live demo site for hexo-blog-encrypt.
 # Auto-deployed to https://d0n9x1n.github.io/hexo-blog-encrypt/ via .github/workflows/deploy-demo.yml
 
-# IMPORTANT: `root` MUST keep its trailing slash. The plugin string-concats
-# root-prefixed asset URLs include `lib/hbe.<hash10>.js` and `css/hbe.style.css`.
+# IMPORTANT: `root` MUST keep its trailing slash. The plugin prefixes
+# `lib/hbe.<hex10>.js` and `css/hbe.<hex10>.css` with this path.
 # Keep this directory prefix intact so both assets and demo links resolve.
 title: hexo-blog-encrypt — Live Demo
 subtitle: ''
@@ -83,7 +83,6 @@ encrypt:
   message: 'Password is "hello" — type it in to decrypt this post.'
   theme: default
   wrong_pass_message: 'Wrong password. Try again.'
-  wrong_hash_message: 'These decrypted contents may have been changed, but you can still read them.'
   silent: false
   tags:
     - { name: ThemeDemos, password: hello }

@@ -17,7 +17,7 @@ This is the public preview text for the **xray** theme. The encrypted body is be
 
 The password for this post is `hello`.
 
-The `xray` theme reveals the content with an x-ray-like dissolve.
+The `xray` theme frames the password field with two curved lines that move on focus.
 
 > The secret phrase is **the eagle has landed**.
 

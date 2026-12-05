@@ -79,16 +79,12 @@ jobs:
             ${{ runner.os }}-npm-demo-
             ${{ runner.os }}-npm-
 
-      # Root install MUST come first so that `demo/`'s `file:..` symlink target
-      # (this repo as a package) is resolvable.
+      # The offline verifier uses the repository's locked development dependencies.
+      # The demo itself installs the published semver range, not the checkout.
       - name: Install root (plugin) dependencies
         if: steps.freshness.outputs.stale != 'true'
         run: npm ci --no-audit --no-fund
 
-      # v4: the browser bundle is built from `src/browser/` via esbuild and
-      # is gitignored. Without this step, hexo generate would crash with
-      # ENOENT on `lib/hbe.bundle.js` the first time the v4 plugin filter
-      # tries to emit a script-src hash.
       - name: Build browser bundle
         if: steps.freshness.outputs.stale != 'true'
         run: npm run build
@@ -107,25 +103,7 @@ jobs:
 
       - name: Verify build output
         if: steps.freshness.outputs.stale != 'true'
-        run: |
-          test -f demo/public/index.html || { echo "::error::demo/public/index.html missing"; exit 1; }
-          # v4 emits a content-hashed bundle: lib/hbe.<hex10>.js
-          shopt -s nullglob
-          bundles=(demo/public/lib/hbe.[0-9a-f]*.js)
-          if [ ${#bundles[@]} -ne 1 ]; then
-            echo "::error::Expected exactly one demo/public/lib/hbe.<hex>.js bundle; got ${#bundles[@]}: ${bundles[*]}"; exit 1
-          fi
-          test -f demo/public/css/hbe.style.css || { echo "::error::demo/public/css/hbe.style.css missing"; exit 1; }
-          # Sanity: every theme demo must have an encrypted wrapper (hbeData attr).
-          for theme in blink default flip shrink surge up wave xray; do
-            grep -q "hbeData" "demo/public/demo/theme/$theme/index.html" \
-              || { echo "::error::theme $theme: hbeData wrapper missing"; exit 1; }
-          done
-          # Plaintext leak guard.
-          if grep -rq "the eagle has landed" demo/public/demo/; then
-            echo "::error::Plaintext secret leaked into encrypted post HTML"; exit 1;
-          fi
-          echo "Build verification passed."
+        run: node scripts/verify-demo.js demo/public
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
         if: steps.freshness.outputs.stale != 'true'

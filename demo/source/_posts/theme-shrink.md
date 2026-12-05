@@ -17,7 +17,7 @@ This is the public preview text for the **shrink** theme. The encrypted body is 
 
 The password for this post is `hello`.
 
-The `shrink` theme animates the unlock by shrinking the password prompt as the content reveals.
+The `shrink` theme scales down the label and narrows the underline when the password field has focus.
 
 > The secret phrase is **the eagle has landed**.
 

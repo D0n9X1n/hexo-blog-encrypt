@@ -504,8 +504,9 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
   assert.doesNotMatch(read(path.join(repoRoot, 'tests/fixtures/themes/hbe.default.html')), /aria-live=/);
 });
 
-for (const n of ['minimal', 'card', 'terminal']) {
-  test('new demo source ' + n, () => {
+const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
+for (const n of THEME_NAMES) {
+  test('theme demo source ' + n, () => {
     const md = read(path.join(repoRoot, `demo/source/_posts/theme-${n}.md`));
     const parts = md.split('<!-- more -->');
     assert.equal(parts.length, 2);
@@ -515,12 +516,12 @@ for (const n of ['minimal', 'card', 'terminal']) {
     assert.ok(parts[0].includes('public preview text'));
     assert.ok(!parts[0].includes('the eagle has landed'));
     assert.match(parts[1], /the eagle has landed/);
-    assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
+    assert.doesNotMatch(md, /PBKDF2|\bv4\b|250[ ,_]000|animates the unlock|reveals the content with|blinking-cursor/i);
+    if (n === 'default') documents(md, 'scrypt', 'HKDF', 'AES-256-GCM');
   });
 }
 
 // Check each translation against the same wire, asset and navigation contracts.
-const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
 const THEME_LABELS = THEME_NAMES.map(n => `\`${n}\``);
 const POLICY = 'https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md';
 const SERVED = ['css/hbe.<hex10>.css', 'lib/hbe.<hex10>.js', 'SHA-384'];
@@ -628,11 +629,11 @@ test('browser support describes tested engines, CSP-safe scrypt and optional sto
   });
 });
 
-test('release procedure retries only matching tags and separates demo verification from registry gates', () => {
+test('release procedure retries only matching tags and documents the active demo verification gate', () => {
   wikiPair('Release-Process', body => {
     documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
-      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', '^4.0.3', '^4.2.0', 'css/hbe.style.css',
-      'demo/source/assets/script-order-widget.js', '#279', 'SHA-384', '11', 'data-hbe-format="5"');
+      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', 'node scripts/verify-demo.js demo/public',
+      'demo/source/assets/script-order-widget.js', '#279', ...SERVED, '11', 'data-hbe-format="5"', 'forget(root)');
     assert.doesNotMatch(body, /gh workflow run publish-gh-packages\.yml --ref master|npm@\^11/);
   });
 });

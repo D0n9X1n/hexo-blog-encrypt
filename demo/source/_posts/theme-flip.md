@@ -17,7 +17,7 @@ This is the public preview text for the **flip** theme. The encrypted body is be
 
 The password for this post is `hello`.
 
-The `flip` theme animates the unlock with a card-flip effect.
+The `flip` theme tilts the password label when you focus the field.
 
 > The secret phrase is **the eagle has landed**.
 

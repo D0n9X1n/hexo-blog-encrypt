@@ -18,22 +18,18 @@
       });
       root.querySelector('#hbe-demo-reset').addEventListener('click', async () => {
         const forget = window.hexoBlogEncrypt && window.hexoBlogEncrypt.forget;
-        if (typeof forget === 'function') {
-          try {
-            const result = await forget(root);
-            if (result === true) { location.reload(); return; }
-          } catch (_error) { /* A rejected deletion is not confirmation. */ }
-          root.querySelector('#hbe-demo-status').textContent = 'Could not forget the saved key. Try again.';
+        const status = root.querySelector('#hbe-demo-status');
+        if (typeof forget !== 'function') {
+          status.textContent = 'Reset unavailable. To remove the saved key, clear this site’s data in your browser settings.';
           return;
         }
         try {
-          localStorage.removeItem('hbe.v4.' + location.pathname + location.search);
-        } catch (_error) {
-          root.querySelector('#hbe-demo-status').textContent =
-            'Browser storage is unavailable. Open a private window to try again.';
-          return;
-        }
-        location.reload();
+          if (await forget(root) === true) {
+            location.reload();
+            return;
+          }
+        } catch (_error) { /* A rejected deletion is not confirmation. */ }
+        status.textContent = 'Could not forget the saved key. Try again.';
       });
     },
   };

@@ -15,7 +15,7 @@ This post demonstrates the `hexo-blog-decrypt` event hook. The password is `hell
 
 # Hooking into the decryption event
 
-The browser bundle dispatches a `hexo-blog-decrypt` event on `window` after a successful decryption. Listen for it from your theme to re-initialize syntax highlighting, refresh a Table of Contents, lazy-load images, etc. Under v4, the event is a `CustomEvent` whose `detail.mode` reads `'manual'` for a fresh password decrypt and `'cached'` when an opt-in `autoSave` reload auto-decrypts; v3-style listeners that ignore `detail` keep working.
+The browser bundle dispatches a `hexo-blog-decrypt` event on `window` after a successful decryption. Listen for it from your theme to re-initialize syntax highlighting, refresh a Table of Contents, lazy-load images, etc. The event is a `CustomEvent`: `detail.mode` is `'manual'` after a password unlock and `'cached'` when an opt-in `autoSave` reload unlocks with a saved key.
 
 This post wires up exactly the snippet below — that's why you saw a `window.alert()` pop up the moment you decrypted. Reload the page (with the wrong password or in a new tab) to see it again.
 

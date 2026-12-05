@@ -32,7 +32,7 @@ with `Closes #N` so they appear under "Resolved issues" (see
 2. **`package.json` `version`** — should already match the tag from your
    bump commit; the workflow re-verifies.
 
-**v4.2.0 demo handoff.** This documentation/tooling change keeps `demo/package.json` at `^4.0.3` and the deployment check for `css/hbe.style.css`, so the demo still builds against the published package. In the release PR, switch to `^4.2.0` and remove the v4.1 localStorage fallback in `demo/source/assets/script-order-widget.js`. Close [#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279) there: check all 11 generated theme posts for `data-hbe-format="5"`, an encrypted envelope and no leaked body. Follow the HTML references to the hashed CSS and JS and compare the exact SHA-384 of each asset’s served bytes with its full `integrity` value; file existence is not enough.
+**Demo verification ([#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279)).** The demo requires the published `hexo-blog-encrypt@^4.2.0`. The reset button in `demo/source/assets/script-order-widget.js` reloads only when `forget(root)` returns `true`; it never deletes localStorage entries. After generating the site, Pages runs `node scripts/verify-demo.js demo/public` before uploading it. The verifier opens the `data-hbe-format="5"` envelope in each of the 11 theme prompts with the demo password and checks generated files (including the index and archives) for the demo secret. Each post must reference the site's `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js`; both SHA-384 integrity values must match the emitted bytes.
 
 Run `npm test`, `npm pack --dry-run --json > pack.json`, and
 `node build/verify-pack.js pack.json` before pushing. Keep the generated
