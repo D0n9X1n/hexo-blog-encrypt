@@ -71,3 +71,19 @@ for (const theme of themes) {
     ).toBeNull();
   });
 }
+
+for (const name of ['minimal', 'card', 'terminal']) {
+  test('local v5 demo ' + name, async ({ page }) => {
+    const url = `/demo/theme/${name}/`;
+    const r = await page.goto(url);
+    expect(r.status()).toBe(200);
+    expect(await r.text()).not.toContain('the eagle has landed');
+    const box = page.locator('.hbe-container[data-hbe-format="5"]');
+    await expect(box.locator('.hbe-input-' + name)).toBeVisible();
+    await box.locator('input').fill('hello');
+    await box.locator('input').press('Enter');
+    const post = page.locator('.hbe-decrypted-content');
+    await expect(post).toContainText('the eagle has landed');
+    await expect(post).toContainText('Encrypted body — theme: ' + name);
+  });
+}

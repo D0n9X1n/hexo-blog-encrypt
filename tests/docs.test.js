@@ -493,3 +493,18 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
   }
   assert.doesNotMatch(read(path.join(repoRoot, 'tests/fixtures/themes/hbe.default.html')), /aria-live=/);
 });
+
+for (const n of ['minimal', 'card', 'terminal']) {
+  test('new demo source ' + n, () => {
+    const md = read(path.join(repoRoot, `demo/source/_posts/theme-${n}.md`));
+    const parts = md.split('<!-- more -->');
+    assert.equal(parts.length, 2);
+    for (const line of [`permalink: /demo/theme/${n}/`, `theme: ${n}`, '  - theme-demo', 'encrypt: true', 'password: hello']) {
+      assert.ok(parts[0].split('\n').includes(line));
+    }
+    assert.ok(parts[0].includes('public preview text'));
+    assert.ok(!parts[0].includes('the eagle has landed'));
+    assert.match(parts[1], /the eagle has landed/);
+    assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
+  });
+}
