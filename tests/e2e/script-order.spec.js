@@ -261,13 +261,18 @@ test('script order: inline modules keep native async execution without a false l
   expect(warnings).toEqual([]);
 });
 
-test('script order demo: shipped content initializes after its dependency and supports cached reload', async ({ page }) => {
+function demoAssets() {
   const demoRoot = path.resolve(__dirname, '../../demo/source');
   const post = fs.readFileSync(path.join(demoRoot, '_posts/script-order-demo.md'), 'utf8');
   const markup = post.match(/{% raw %}([\s\S]*?){% endraw %}/);
   expect(markup, 'demo must expose its real interactive markup').not.toBeNull();
   const library = fs.readFileSync(path.join(demoRoot, 'assets/script-order-widget.js'), 'utf8');
-  await serveEncrypted(page, markup[1], true);
+  return { body: markup[1], library };
+}
+
+test('script order demo: shipped content initializes after its dependency and supports cached reload', async ({ page }) => {
+  const { body, library } = demoAssets();
+  await serveEncrypted(page, body, true);
   const held = await holdScript(page, '**/assets/script-order-widget.js', library);
   try {
     await page.goto('/encrypted-default/', { waitUntil: 'domcontentloaded' });
@@ -284,6 +289,17 @@ test('script order demo: shipped content initializes after its dependency and su
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#hbe-demo-status')).toHaveText('Ready. Decrypted with the saved key.');
     await expect(page.locator('#hbe-script-demo [data-complete="true"]')).toHaveCount(3);
+    expect(await page.evaluate(() => typeof window.hexoBlogEncrypt.forget)).toBe('function');
+    expect((await records(page)).map(r => r.id)).toEqual(['/encrypted-default/']);
+    await page.evaluate(() => { document.beforeReset = true; });
+    await Promise.all([
+      page.waitForEvent('framenavigated', f => f === page.mainFrame()),
+      page.locator('#hbe-demo-reset').click(),
+    ]);
+    await page.waitForLoadState('load');
+    expect(await page.evaluate(() => document.beforeReset)).toBeUndefined();
+    await expect(page.locator('#hbePass')).toBeVisible();
+    expect(await records(page)).toEqual([]);
   } finally {
     held.release();
   }
@@ -332,3 +348,33 @@ test('script order: preserves script nonces under a header-delivered CSP', async
   expect(await page.locator('.hbe-decrypted-content script').evaluate((script) => script.nonce))
     .toBe('hbe-demo');
 });
+
+for (const blocked of [false, true]) {
+  test(`demo legacy reset: blocked=${blocked}`, async ({ page }) => {
+    const { body, library } = demoAssets();
+    await page.goto('/plain-page/?legacy=1');
+    await page.evaluate(html => {
+      document.body.innerHTML = html;
+      window.hexoBlogEncrypt = { init() {} };
+    }, body);
+    await page.addScriptTag({ content: library });
+    await page.evaluate(blocked => {
+      window.HbeScriptOrderDemo.mount(document.querySelector('#hbe-script-demo'));
+      document.beforeReset = true;
+      localStorage.setItem('hbe.v4./plain-page/?legacy=1', 'saved');
+      localStorage.setItem('hbe.v4./plain-page/', 'keep');
+      if (blocked) Storage.prototype.removeItem = () => { throw Error('storage unavailable'); };
+    }, blocked);
+    const click = () => page.locator('#hbe-demo-reset').click();
+    if (blocked) {
+      await click();
+      await expect(page.locator('#hbe-demo-status')).toHaveText('Browser storage is unavailable. Open a private window to try again.');
+    } else {
+      await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame()), click()]);
+      await page.waitForLoadState('load');
+    }
+    expect(await page.evaluate(() => [
+      !!document.beforeReset, localStorage.getItem('hbe.v4./plain-page/?legacy=1'), localStorage.getItem('hbe.v4./plain-page/'),
+    ])).toEqual([blocked, blocked ? 'saved' : null, 'keep']);
+  });
+}

@@ -16,7 +16,14 @@
         root.querySelector('#hbe-demo-output').textContent =
           'The widget works: its library loaded before initialization.';
       });
-      root.querySelector('#hbe-demo-reset').addEventListener('click', () => {
+      root.querySelector('#hbe-demo-reset').addEventListener('click', async () => {
+        const forget = window.hexoBlogEncrypt && window.hexoBlogEncrypt.forget;
+        if (typeof forget === 'function') {
+          const result = await forget(root);
+          if (result === true) location.reload();
+          else root.querySelector('#hbe-demo-status').textContent = 'Could not forget the saved key. Try again.';
+          return;
+        }
         try {
           localStorage.removeItem('hbe.v4.' + location.pathname + location.search);
         } catch (_error) {
