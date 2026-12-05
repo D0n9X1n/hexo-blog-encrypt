@@ -103,3 +103,79 @@ for (const theme of discoverThemes()) {
     }
   });
 }
+
+for (const theme of discoverThemes()) {
+  test('signature ' + theme, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(`/encrypted-${theme}/`);
+    for (const target of ['html', 'body', '.hbe-container']) {
+      for (const dir of ['ltr', 'rtl']) {
+        const d = await page.evaluate(
+          ({ target, dir }) => {
+            const q = (s) => document.querySelector(s);
+            for (const e of [q('html'), q('body'), q('.hbe-container')]) e.removeAttribute('dir');
+            q(target).dir = dir;
+            const f = q('input');
+            const x = q('.hbe-input');
+            const l = q('label');
+            const p = q('.hbe-graphic path');
+            const c = (e) => getComputedStyle(e);
+            f.blur();
+            const idle = c(f).borderBottomWidth;
+            f.focus();
+            const pseudo = getComputedStyle(x, '::before');
+            function themeVector() {
+              return pseudo.transform === 'none' ? null : new DOMMatrixReadOnly(pseudo.transform).b;
+            }
+            return {
+              sheets: ['.hbe-container', '.hbe-content', '.hbe-form', '.hbe-input'].map((k) => c(q(k)).backgroundColor),
+              bg: c(q('.hbe-container')).backgroundColor,
+              field: c(f).backgroundColor,
+              border: c(q('.hbe-container')).borderTopStyle,
+              radius: c(q('.hbe-container')).borderRadius,
+              mono: c(f).fontFamily,
+              top: c(f).borderTopWidth,
+              bottom: c(f).borderBottomWidth,
+              idle,
+              turn: pseudo.transform,
+              wash: pseudo.transformOrigin,
+              anim: c(l).animationName,
+              iter: c(l).animationIterationCount,
+              lift: c(l).transform,
+              origin: parseFloat(c(l).transformOrigin),
+              width: l.offsetWidth,
+              vector: themeVector(),
+              paths: x.querySelectorAll('path').length,
+              fill: p && c(p).fill,
+              trace: p && c(p).animationName,
+            };
+          },
+          { target, dir },
+        );
+        expect(d.sheets.slice(1)).toEqual(Array(3).fill('rgba(0, 0, 0, 0)'));
+        expect(d.bg).toBe(theme === 'card' ? 'rgb(238, 242, 245)' : 'rgba(0, 0, 0, 0)');
+        if (theme === 'card') expect([d.field, d.border, d.radius]).toEqual(['rgb(252, 253, 254)', 'solid', '3px']);
+        if (theme === 'minimal') expect([d.top, d.bottom]).toEqual(['0px', '2px']);
+        if (theme === 'terminal') {
+          expect(d.mono).toMatch(/monospace/);
+          expect(Math.sign(d.vector)).toBe(dir === 'rtl' ? -1 : 1);
+        }
+        if (theme === 'shrink') {
+          expect([d.idle, d.bottom]).toEqual(['5px', '2px']);
+          expect(Math.abs(d.origin - (dir === 'rtl' ? d.width : 0))).toBeLessThan(1);
+        }
+        if (theme === 'default' || theme === 'up') {
+          expect(d.wash.split(' ')[1]).toBe(theme === 'up' ? '46px' : '0px');
+          expect(d.turn).not.toBe('none');
+        }
+        if (theme === 'up') expect(d.lift).not.toBe('none');
+        if (['blink', 'flip'].includes(theme)) expect([d.anim, d.iter]).toEqual(['hbe-' + theme, '1']);
+        if (['wave', 'surge', 'xray'].includes(theme)) {
+          expect(d.paths).toBe(theme === 'xray' ? 2 : 1);
+          expect(d.trace).toBe('hbe-pass');
+          expect(d.fill === 'none').toBe(theme !== 'surge');
+        }
+      }
+    }
+  });
+}

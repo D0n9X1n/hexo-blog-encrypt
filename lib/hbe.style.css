@@ -194,3 +194,145 @@
   border-color: var(--hbe-rule);
   padding: .5rem .75rem;
 }
+
+:is(.hbe-input-field-minimal, .hbe-input-field-default, .hbe-input-field-shrink, .hbe-input-field-up, .hbe-input-field-terminal) {
+  border: 0;
+  border-block-end: 2px solid var(--hbe-rule);
+  border-radius: 0;
+}
+
+.hbe-container:has(.hbe-input-card) {
+  padding: 1.5rem;
+  background: var(--hbe-well);
+  border: 1px solid var(--hbe-rule);
+  border-radius: var(--hbe-radius);
+}
+
+.hbe-input-field-card {
+  background: var(--hbe-surface);
+}
+
+.hbe-container:has(.hbe-input-terminal) {
+  font-family: var(--hbe-mono);
+  padding-block: .75rem;
+  border-block: 1px solid var(--hbe-rule);
+}
+
+.hbe-input-field-terminal {
+  padding-inline-start: 1.5rem;
+}
+
+.hbe-container:has(.hbe-input-terminal) .hbe-button {
+  border-radius: 0;
+}
+
+.hbe-input-terminal::before {
+  content: '';
+  grid-area: field;
+  align-self: center;
+  justify-self: start;
+  margin-inline-start: .25rem;
+  z-index: 2;
+  pointer-events: none;
+  width: .36rem;
+  height: .36rem;
+  border-block-start: 2px solid var(--hbe-accent);
+  border-inline-end: 2px solid var(--hbe-accent);
+  transform: rotate(45deg);
+}
+
+.hbe-input-terminal:dir(rtl)::before {
+  transform: rotate(-45deg);
+}
+
+:is(.hbe-input-default, .hbe-input-up)::before {
+  content: '';
+  grid-area: field;
+  background: var(--hbe-well);
+  transform: scaleY(.04);
+  transform-origin: top;
+  transition: transform .21s ease-out;
+  pointer-events: none;
+}
+
+.hbe-input-up::before {
+  transform-origin: bottom;
+}
+
+:is(.hbe-input-default, .hbe-input-up):is(:focus-within, .hbe-input--filled)::before {
+  transform: scaleY(1);
+}
+
+.hbe-input-up:is(:focus-within, .hbe-input--filled) label {
+  transform: translateY(-.14em);
+}
+
+.hbe-input-blink:is(:focus-within, .hbe-input--filled) label {
+  animation: hbe-blink .2s steps(2, end);
+}
+
+@keyframes hbe-blink {
+  50% {
+    transform: translateY(-.14em);
+  }
+}
+
+.hbe-input-flip:is(:focus-within, .hbe-input--filled) label {
+  animation: hbe-flip .23s ease-out;
+}
+
+@keyframes hbe-flip {
+  from {
+    transform: rotateX(-30deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.hbe-input-field-shrink {
+  border-block-end-width: 5px;
+}
+
+.hbe-input-shrink label {
+  transform-origin: left center;
+}
+
+.hbe-input-shrink:dir(rtl) label {
+  transform-origin: right center;
+}
+
+.hbe-input-shrink:is(:focus-within, .hbe-input--filled) input {
+  border-block-end-width: 2px;
+}
+
+.hbe-input-shrink:is(:focus-within, .hbe-input--filled) label {
+  transform: scale(.94);
+}
+
+:is(.hbe-input-field-wave, .hbe-input-field-surge, .hbe-input-field-xray) {
+  border: 0;
+}
+
+.hbe-graphic-surge path {
+  fill: var(--hbe-well);
+  stroke-width: 1.3;
+}
+
+.hbe-input:is(:focus-within, .hbe-input--filled) path {
+  stroke: var(--hbe-accent);
+  animation: hbe-pass .32s ease-out;
+}
+
+@keyframes hbe-pass {
+  from {
+    transform: scaleX(1.55) translateX(-8%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.hbe-input:is(:focus-within, .hbe-input--filled) input:not(:disabled) {
+  border-color: var(--hbe-accent);
+}
