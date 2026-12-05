@@ -39,6 +39,10 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
+require('./helpers/release-contracts').registerReleaseContracts({
+  test, assert, fs, path, repoRoot, read, load: require('js-yaml').load,
+});
+
 test('wiki/Theme-Authoring.md exists and encodes the one-file theme drop contract', () => {
   assert.ok(fs.existsSync(themesDoc), 'wiki/Theme-Authoring.md must exist');
   const body = read(themesDoc);
