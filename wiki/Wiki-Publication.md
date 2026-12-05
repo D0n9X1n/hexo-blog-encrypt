@@ -13,9 +13,11 @@ when editing or verifying translations. `CLAUDE.md` points to English pages
 only.
 
 The only exception to pairing is `_Sidebar.md`. GitHub uses one sidebar for both
-languages: English navigation starts expanded (`<details open>`), 中文 starts
-collapsed (`<details>`). Each group includes its own Home (`Home` or `Home-zh-CN`).
-The published sidebar is a byte-identical mirror, not generated navigation.
+languages: English starts expanded (`<details open>`) and 简体中文 starts collapsed (`<details>`).
+Within each language, use three groups in the same order as the Home page: **User guide**,
+**How the plugin works**, and **Build and contribute**. Put each page in exactly one group.
+The last link returns to that language’s Home (`Home` or `Home-zh-CN`). The published sidebar
+is a byte-identical mirror, not generated navigation.
 
 ## Writing pages
 

@@ -25,37 +25,33 @@
 
 ---
 
-## Pick your path
+## Find a guide
 
-Use the language groups in the wiki sidebar (`_Sidebar.md`), or start with a guide below.
+Start with [Getting Started](Getting-Started) to lock your first post. The sidebar (`_Sidebar.md`) uses the same three groups as this index.
 
-**New here?** → [Getting Started](Getting-Started) — install + first encrypted post in 60 seconds.
+### User guide
 
-**Need a config option?** → [Configuration Reference](Configuration-Reference) — every key, every default.
+- [Getting Started](Getting-Started) — install the plugin, encrypt a post and verify the generated site.
+- [Configuration Reference](Configuration-Reference) — look up an option or default.
+- [Tag-Based Encryption](Tag-Based-Encryption) — protect a group of posts with one rule.
+- [Themes](Themes) — try all 11 password prompts.
+- [Callbacks & MathJax](Callbacks-and-MathJax) — reinitialize scripts after the post opens.
+- [Encrypted TOC](Encrypted-TOC) — build a table of contents without publishing private headings.
+- [Troubleshooting](Troubleshooting) — diagnose a failed unlock or a stale asset.
+- [FAQ](FAQ) — answers to common setup and hosting questions.
 
-**Want a custom look?** → [Themes](Themes) — 11 built-in themes + how to roll your own.
+### How the plugin works
 
-**Embedding JS / MathJax / hljs?** → [Callbacks & MathJax](Callbacks-and-MathJax) — the `hexo-blog-decrypt` event with worked examples.
+- [Architecture](Architecture) — follow a post from the Hexo build to the browser.
+- [Security Model](Security-Model) — see what is protected, what stays public and when a saved key can be used.
+- [Browser Support](Browser-Support) — check HTTPS, Web Crypto and tested engines.
 
-**Encrypting by tag instead of per-post?** → [Tag-Based Encryption](Tag-Based-Encryption).
+### Build and contribute
 
-**How safe is this, really?** → [Security Model](Security-Model) — what is and isn't protected.
-
-**Cannot unlock a post?** → [Browser Support](Browser-Support) and [Troubleshooting](Troubleshooting).
-
-**Have a question?** → [FAQ](FAQ).
-
-**TOC empty or leaking on encrypted posts?** → [Encrypted TOC](Encrypted-TOC), or let Claude Code fix your theme with the `hexo-encrypt-toc` skill.
-
-## Maintainers
-
-- [Architecture](Architecture) — modules, wire format, key files.
-- [Development](Development) — setup, test commands, workflow rules.
-- [Theme Authoring](Theme-Authoring) — the one-file theme contract.
-- [Release Process](Release-Process) — tag-driven npm and GitHub Packages release.
-- [Wiki Publication](Wiki-Publication) — how this wiki is written, checked and published.
-
----
+- [Development](Development) — set up a checkout and run the tests.
+- [Theme Authoring](Theme-Authoring) — write a compatible password prompt.
+- [Release Process](Release-Process) — verify and publish a tagged release.
+- [Wiki Publication](Wiki-Publication) — edit bilingual pages and publish the sidebar.
 
 ## 60-second taste
 
