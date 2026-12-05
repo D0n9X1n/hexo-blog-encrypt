@@ -219,3 +219,44 @@ test('throws when bundlePath option is missing', () => {
 test('throws when cssPath option is missing', () => {
   assert.throws(() => createGenerator({ bundlePath: REAL_BUNDLE }), /cssPath/);
 });
+
+const sri = bytes => 'sha384-' + crypto.createHash('sha384').update(bytes).digest('base64');
+
+test('cached snapshots sign emitted bytes independently', async t => {
+  const dir = mkTmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bundlePath = path.join(dir, 'b'), cssPath = path.join(dir, 'c'), sourcemapPath = path.join(dir, 'm');
+  const put = (p, s, time) => { fs.writeFileSync(p, s); fs.utimesSync(p, time, time); };
+  const gen = createGenerator({ bundlePath, cssPath, sourcemapPath });
+  put(bundlePath, 'x();\n//# sourceMappingURL=old.map\n', 100);
+  assert.throws(gen, { code: 'ENOENT' });
+  put(cssPath, 'a{}', 100);
+  put(sourcemapPath, '{}', 100);
+
+  const reads = [], read = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', function(p, ...args) { reads.push(p); return read.call(fs, p, ...args); });
+  const first = gen();
+  const baseline = reads.length;
+  gen();
+  assert.deepEqual(reads.slice(baseline).filter(p => p !== sourcemapPath), []);
+  for (const route of first) assert.equal(route.integrity, sri(await readData(route)));
+
+  const start = reads.length;
+  put(cssPath, 'b{}', 200);
+  const second = gen();
+  assert.deepEqual(reads.slice(start).filter(p => p !== sourcemapPath), [cssPath]);
+  assert.notEqual(first[0].integrity, second[0].integrity);
+  assert.equal(second[0].integrity, sri('b{}'));
+  assert.equal(first[1].path, second[1].path);
+  assert.equal(first[1].integrity, second[1].integrity);
+  assert.notStrictEqual(first[0].data(), first[0].data());
+  for (let i = 0; i < 2; i++) assert.deepEqual(await readData(first[0]), Buffer.from('a{}'));
+  put(cssPath, 'long{}', 200);
+  assert.equal(gen()[0].integrity, sri('long{}'));
+  const end = reads.length;
+  put(bundlePath, 'x();', 100);
+  const third = gen();
+  assert.deepEqual(reads.slice(end).filter(p => p !== sourcemapPath), [bundlePath]);
+  assert.equal(third[0].integrity, sri('long{}'));
+  assert.equal(third[1].integrity, sri('x();'));
+});
