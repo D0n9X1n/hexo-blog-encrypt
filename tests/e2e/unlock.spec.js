@@ -222,11 +222,15 @@ test('abort after delete keeps the saved key and lets the reader retry', async (
       return request;
     };
   });
-  await button.click();
+  const abortControl = page.locator('.hbe-forget-button');
+  await abortControl.focus();
+  await page.keyboard.press('Enter');
   await page.evaluate(() => window.aborted);
-  await expect(status).toHaveText('');
-  await expect(button).toBeEnabled();
-  await expect(button).toBeFocused();
+  await expect(abortControl).toBeEnabled();
+  await expect(abortControl).toBeFocused();
+  await expect(page.locator('.hbe-forget [role=status]')).toBeEmpty();
+  await expect(page.locator('.hbe-forget [role=status]')).not.toBeFocused();
+  await expect(page.locator('.hbe-decrypted-content')).toBeVisible();
 
   await page.reload();
   await expect(button).toBeVisible();

@@ -411,6 +411,24 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
   cursor: not-allowed;
 }
 
+.hbe-forget {
+  padding: .75rem .5rem;
+  margin-block: 0 1rem;
+  border-block: 1px solid var(--hbe-rule);
+  text-align: end;
+}
+
+.hbe-forget [role="status"] {
+  display: inline-block;
+  max-inline-size: 100%;
+  font-size: .9375rem;
+  color: var(--hbe-ink);
+}
+
+.hbe-forget [role="status"]:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hbe-input:is(:focus-within, .hbe-input--filled) :is(label, path) {
     animation: none;
