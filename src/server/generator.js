@@ -56,7 +56,8 @@ function createGenerator(opts) {
     const { bytes: rawBundleBytes, hash } = bundle();
     const { bytes: cssBytes } = css();
     const hasMap = Boolean(sourcemapPath && fs.existsSync(sourcemapPath));
-    const name = `hbe.${hash}.js`;
+    const digit = (parseInt(hash[9], 16) & ~1) | (hasMap ? 1 : 0);
+    const name = `hbe.${hash.slice(0, 9)}${digit.toString(16)}.js`;
     const jsBytes = linkSourcemap(rawBundleBytes, hasMap ? name + '.map' : null);
     const routes = [
       { path: 'css/hbe.style.css', integrity: integrity(cssBytes), data: () => Readable.from([cssBytes]) },

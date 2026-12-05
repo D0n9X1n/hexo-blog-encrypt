@@ -54,7 +54,7 @@ test('createGenerator() emits CSS at css/hbe.style.css with correct bytes', asyn
 test('createGenerator() emits bundle JS at lib/hbe.<hex10>.js with content-hash filename', async () => {
   const gen = createGenerator({ bundlePath: REAL_BUNDLE, cssPath: REAL_CSS });
   const routes = gen();
-  const expectedHash = hex10(fs.readFileSync(REAL_BUNDLE));
+  const expectedHash = variant(fs.readFileSync(REAL_BUNDLE), false);
   const expectedPath = `lib/hbe.${expectedHash}.js`;
   const jsRoute = routes.find((r) => r.path === expectedPath);
   assert.ok(jsRoute, `js route at ${expectedPath} expected (got: ${routes.map((r) => r.path).join(', ')})`);
@@ -101,7 +101,7 @@ test('emits sourcemap at lib/hbe.<hex10>.js.map (same hash as JS) when present',
 
   const gen = createGenerator({ bundlePath, cssPath: REAL_CSS, sourcemapPath });
   const routes = gen();
-  const expectedHash = hex10(fs.readFileSync(bundlePath));
+  const expectedHash = variant(fs.readFileSync(bundlePath), true);
   const mapRoute = routes.find((r) => r.path === `lib/hbe.${expectedHash}.js.map`);
   assert.ok(mapRoute, 'sourcemap route present with hashed filename');
   const mapBytes = await readData(mapRoute);
@@ -181,7 +181,7 @@ test('#262: sourceMappingURL is rewritten to the hashed map name', async () => {
   fs.writeFileSync(bundlePath, '(()=>{})();\n//# sourceMappingURL=hbe.bundle.js.map\n');
   fs.writeFileSync(sourcemapPath, '{"version":3,"sources":[]}');
   const routes = createGenerator({ bundlePath, cssPath: REAL_CSS, sourcemapPath })();
-  const hash = hex10(fs.readFileSync(bundlePath));
+  const hash = variant(fs.readFileSync(bundlePath), true);
   const js = String(await readData(routes.find((r) => r.path === `lib/hbe.${hash}.js`)));
   assert.equal(sourceMappingUrl(js), `hbe.${hash}.js.map`);
   assert.ok(js.startsWith('(()=>{})();\n'), 'code before the comment is untouched');
@@ -259,4 +259,34 @@ test('cached snapshots sign emitted bytes independently', async t => {
   assert.deepEqual(reads.slice(end).filter(p => p !== sourcemapPath), [bundlePath]);
   assert.equal(third[0].integrity, sri('long{}'));
   assert.equal(third[1].integrity, sri('x();'));
+});
+
+function variant(bytes, map) {
+  const n = parseInt(hex10(bytes), 16);
+  return (n - n % 2 + Number(map)).toString(16).padStart(10, '0');
+}
+
+test('map toggle selects the exact variant and signs its own comment', async t => {
+  const dir = mkTmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bundlePath = path.join(dir, 'b'), sourcemapPath = path.join(dir, 'm');
+  const raw = 'x();\n//# sourceMappingURL=old.map\n';
+  fs.writeFileSync(bundlePath, raw);
+  const gen = createGenerator({ bundlePath, cssPath: REAL_CSS, sourcemapPath });
+  for (const mapped of [false, true, false]) {
+    if (mapped) fs.writeFileSync(sourcemapPath, '{}');
+    else fs.rmSync(sourcemapPath, { force: true });
+    const [, js, map] = gen();
+    const name = `hbe.${variant(raw, mapped)}.js`;
+    const expected = 'x();\n' + (mapped ? `//# sourceMappingURL=${name}.map\n` : '');
+    assert.equal(js.path, 'lib/' + name, 'map variant path');
+    assert.equal(String(await readData(js)), expected);
+    assert.equal(js.integrity, sri(expected));
+    assert.equal(Boolean(map), mapped);
+    if (mapped) {
+      assert.equal(map.path, js.path + '.map');
+      assert.deepEqual(await readData(map), Buffer.from('{}'));
+      assert.equal(map.integrity, sri('{}'));
+    }
+  }
 });
