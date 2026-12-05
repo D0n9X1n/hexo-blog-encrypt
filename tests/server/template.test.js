@@ -233,9 +233,8 @@ test('replacement values remain literal instead of expanding other placeholders'
 });
 
 // ---------------------------------------------------------------------------
-// #247 — {{hbeMessage}} is placed inside data-content="…" by some shipped
-// themes (blink, flip, surge), so it must be attribute-escaped everywhere.
-// Render EVERY shipped theme from lib/ with breakout payloads.
+// #247 — Preserve exact label text in shipped themes and attribute escaping
+// for custom templates that use the message inside an attribute.
 // ---------------------------------------------------------------------------
 const SHIPPED = path.resolve(__dirname, '..', '..', 'lib');
 const ENTITY = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#96;': '`' };
@@ -252,10 +251,6 @@ const MESSAGE_PAYLOADS = [
 {
   const shipped = createRenderer({ templateDir: SHIPPED });
   const themes = shipped.listThemes();
-
-  test('#247: shipped theme list includes the attribute-context themes', () => {
-    for (const t of ['blink', 'flip', 'surge']) assert.ok(themes.includes(t), `missing theme ${t}`);
-  });
 
   for (const theme of themes) {
     for (const payload of MESSAGE_PAYLOADS) {
@@ -274,12 +269,7 @@ const MESSAGE_PAYLOADS = [
         const baseline = shipped.render(baseOpts({ theme, message: 'benign' }));
         assert.deepEqual(handlers(out), handlers(baseline), 'no injected event-handler attribute');
 
-        // Every data-content attribute decodes back to the exact message.
-        const attrs = [...out.matchAll(/data-content="([^"]*)"/g)].map((m) => decodeEntities(m[1]));
-        for (const v of attrs) assert.equal(v, payload, 'data-content must carry the exact message');
-        if (['blink', 'flip', 'surge'].includes(theme)) {
-          assert.equal(attrs.length, 1, `theme '${theme}' renders the message into data-content`);
-        }
+        assert.doesNotMatch(out, /\sdata-content=/);
 
         // The visible label text decodes back to the exact message.
         const label = out.match(/<span class="hbe hbe-input-label-content[^"]*"[^>]*>([^<]*)<\/span>/);
@@ -288,4 +278,15 @@ const MESSAGE_PAYLOADS = [
       });
     }
   }
+}
+
+for (const message of MESSAGE_PAYLOADS) {
+  test('custom attribute round-trip: ' + message, () => {
+    const r = createRenderer({ templateDir: FIXTURES });
+    assert.ok(r.listThemes().includes('attribute'));
+    const out = r.render(baseOpts({ theme: 'attribute', message })).trim();
+    const m = /^<span data-content="([^"<>]*)"><\/span>$/.exec(out);
+    assert.ok(m, 'one attribute, no handlers or injected markup');
+    assert.equal(decodeEntities(m[1]), message);
+  });
 }
