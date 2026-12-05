@@ -613,3 +613,29 @@ test.describe('localized browser messages (#259)', () => {
     await expect(page.locator('#hexo-blog-encrypt [role="alert"]')).toContainText('incompatible plugin version');
   });
 });
+
+for (const kind of ['omitted', 'null', 'empty', 'literal', 'abort']) {
+  test(`forget ID: ${kind}`, async ({ page }) => {
+    const id = autosave + '?lang=en';
+    await page.goto(id + '#ignored');
+    await unlock(page, page.locator('#hbePass'), 'hello');
+    await expect.poll(() => savedKeys(page)).toEqual([id]);
+
+    const result = await page.evaluate(async ({ id, kind }) => {
+      const forget = window.hexoBlogEncrypt.forget;
+      if (kind === 'abort') {
+        const del = IDBObjectStore.prototype.delete;
+        IDBObjectStore.prototype.delete = function (key) {
+          const req = del.call(this, key);
+          req.addEventListener('success', () => this.transaction.abort());
+          return req;
+        };
+      }
+      const target = kind === 'null' ? null : kind === 'literal' ? id : '';
+      const promise = kind === 'omitted' ? forget() : forget(target);
+      return [promise instanceof Promise, await promise];
+    }, { id, kind });
+    expect(result).toEqual([true, kind !== 'abort']);
+    expect(await savedKeys(page)).toEqual(kind === 'abort' ? [id] : []);
+  });
+}
