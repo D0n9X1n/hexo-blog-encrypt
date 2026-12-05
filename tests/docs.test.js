@@ -146,7 +146,10 @@ test('Both READMEs document stableSalt clean-build autoSave semantics', () => {
         /stableSalt/,
         /Default:\s*false|default[^.\n]*(?:false|OFF|off)/i,
         /autoSave/,
-        /derived AES key/i,
+        /non-extractable CryptoKey/i,
+        /HKDF base key/i,
+        /format 4[^.\n]*AES-GCM key/i,
+        /commitment mismatch/i,
         /nonce[^.\n]*random|random[^.\n]*nonce/i,
         /Cloudflare Pages/,
         /Vercel/,
@@ -162,7 +165,10 @@ test('Both READMEs document stableSalt clean-build autoSave semantics', () => {
         /stableSalt/,
         /默认[:：]?\s*false|默认[^.\n]*(?:OFF|关闭|false)/i,
         /autoSave/,
-        /AES 密钥/,
+        /不可导出的 CryptoKey/,
+        /HKDF 基础密钥/,
+        /格式 4[^。\n]*AES-GCM 密钥/,
+        /承诺值不匹配/,
         /nonce[^.\n]*随机|随机[^.\n]*nonce/i,
         /Cloudflare Pages/,
         /Vercel/,
@@ -587,10 +593,6 @@ test('home introduces the sidebar, current defaults and tested engines without l
   });
 });
 
-test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
-  documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
-});
-
 test('troubleshooting diagnoses stale assets and forgets keys without exporting them', () => {
   wikiPair('Troubleshooting', body => {
     documents(body, 'data-hbe-format="5"', ...SERVED, 'IndexedDB', '`keys`', 'window.hexoBlogEncrypt.forget(target?)', 'Promise<boolean>', POLICY);
@@ -631,8 +633,33 @@ test('release procedure retries only matching tags and separates demo verificati
   });
 });
 
+test('both README entry points link every theme and explain the package and integrity boundary', () => {
+  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+    const body = read(path.join(repoRoot, name));
+    documents(body, 'v4.2.0', ...GALLERY, ...KDF_DEFAULTS, ...SERVED, 'IndexedDB', 'hexoBlogEncrypt.forget', POLICY);
+    assert.doesNotMatch(body, /250[ ,_]000|Native crypto only|只用原生密码学/);
+  }
+});
+
+test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
+  documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
+});
+
 test('upgrade guidance separates legacy read limits from new build limits', () => {
   wikiPair('Getting-Started', (body, zh) => {
     documents(body, '2147483647', '100000–10000000', '16 MiB', 'IndexedDB', zh ? '旧版脚本' : 'Older bundles');
   });
+});
+
+test('password guidance does not advertise encrypt.password alone as a filter trigger', () => {
+  wikiPair('Configuration-Reference', body => {
+    const passwordRow = body.split('\n').find(line => line.startsWith('| `password` |'));
+    assert.ok(passwordRow?.includes('tags[].password'));
+    assert.ok(!passwordRow.includes('encrypt.password'), 'filter requires a post password or a matching tag');
+  });
+  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+    const row = read(path.join(repoRoot, name)).split('\n').find(line => line.startsWith('| `password: { env: NAME }`'));
+    assert.ok(row?.includes('encrypt.tags[].password'));
+    assert.ok(!row.includes('`encrypt.password`'), `${name}: the environment lookup is not an encryption trigger`);
+  }
 });

@@ -1,24 +1,23 @@
 # hexo-blog-encrypt
 
-> 为单篇 Hexo 文章设置密码. 构建时使用 AES-256-GCM 加密, 读者在浏览器中通过
-> Web Crypto API 解密. 无需服务端, 生成的 HTML 中不含明文.
+> 为单篇 Hexo 文章设置密码。包 v4.2.0 在构建时写入格式 5；浏览器可以用密码解锁格式 5 和旧格式 4 的文章。无需解密服务器，标题和摘要仍然公开。
 
 **[▶ 在线演示](https://d0n9x1n.github.io/hexo-blog-encrypt/)**: 所有演示密码都是 `hello`.
 
 [![GitHub release](https://img.shields.io/github/v/release/D0n9X1n/hexo-blog-encrypt?include_prereleases&logo=github&label=release&color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
 [![npm](https://img.shields.io/npm/v/hexo-blog-encrypt?logo=npm&color=brightgreen)](https://www.npmjs.com/package/hexo-blog-encrypt)
 [![npm downloads](https://img.shields.io/npm/dm/hexo-blog-encrypt?logo=npm&label=downloads)](https://www.npmjs.com/package/hexo-blog-encrypt)
-[![License](https://img.shields.io/npm/l/hexo-blog-encrypt?color=brightgreen)](./LICENSE)
+[![License](https://img.shields.io/npm/l/hexo-blog-encrypt?color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/LICENSE)
 [![Tests](https://github.com/D0n9X1n/hexo-blog-encrypt/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/D0n9X1n/hexo-blog-encrypt/actions/workflows/test.yml)
 [![Coverage](https://img.shields.io/badge/server%20coverage-100%25-brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Development-zh-CN)
 [![Live Demo](https://img.shields.io/badge/demo-online-brightgreen?logo=github)](https://d0n9x1n.github.io/hexo-blog-encrypt/)
-[![Node](https://img.shields.io/node/v/hexo-blog-encrypt?logo=node.js&color=brightgreen)](./package.json)
+[![Node](https://img.shields.io/node/v/hexo-blog-encrypt?logo=node.js&color=brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/package.json)
 [![Hexo](https://img.shields.io/npm/dependency-version/hexo-blog-encrypt/peer/hexo?logo=hexo&label=hexo)](https://hexo.io/)
-[![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)](./package.json)
+[![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/package.json)
 [![npm provenance](https://img.shields.io/badge/npm-provenance-blue?logo=npm)](https://www.npmjs.com/package/hexo-blog-encrypt#provenance)
 [![GitHub stars](https://img.shields.io/github/stars/D0n9X1n/hexo-blog-encrypt?style=flat&logo=github)](https://github.com/D0n9X1n/hexo-blog-encrypt/stargazers)
 
-[English](./ReadMe.md) · 中文说明 · [Wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki) · [Releases](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
+[English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md) · 中文说明 · [Wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki) · [Releases](https://github.com/D0n9X1n/hexo-blog-encrypt/releases)
 
 ## 目录
 
@@ -36,13 +35,13 @@
 
 | | |
 | --- | --- |
-| **认证加密** | [PBKDF2](https://www.rfc-editor.org/rfc/rfc8018)-SHA256 派生密钥, [AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final) 加密. GCM 认证标签会拒绝错误密码和被篡改的密文. |
-| **只用原生密码学 API** | 构建时使用 Node.js [`crypto`](https://nodejs.org/api/crypto.html), 阅读时使用浏览器 [Web Crypto API](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Crypto_API). 没有运行时依赖. |
-| **每篇文章独立密钥** | 每篇文章都有独立的 32 字节 salt 和 12 字节 nonce, 破解一篇不会加速对其它文章的攻击. |
+| **认证加密** | 默认用 scrypt 派生基础密钥，HKDF-SHA256 为每个信封分别生成加密密钥和承诺值。[AES-256-GCM](https://csrc.nist.gov/pubs/sp/800/38/d/final) 认证经 Padmé 填充的正文。 |
+| **运行时无依赖** | 构建时使用 Node.js [`crypto`](https://nodejs.org/api/crypto.html)，浏览器使用随包提供的 JavaScript scrypt 和 [Web Crypto](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Crypto_API)，兼容严格 CSP。 |
+| **每篇文章独立密钥** | 默认每篇文章使用随机的 32 字节 salt；每次加密均生成新的 12 字节随机 nonce。 |
 | **文章密码或标签密码** | 在文章信息头写 `password:`, 或在 `_config.yml` 中为标签配置密码. |
-| **8 个主题** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`. 放入一个 HTML 文件即可新增主题. |
+| **11 个主题** | `default`, `blink`, `flip`, `shrink`, `surge`, `up`, `wave`, `xray`, `minimal`, `card`, `terminal`. 放入一个 HTML 文件即可新增主题. |
 | **脚本照常运行** | 解密后文章中的脚本按文档顺序执行. 文章显示后触发 `hexo-blog-decrypt` 事件. |
-| **默认保护隐私** | 除非用 `autoSave` 开启, 否则不保存密码或密钥. |
+| **默认保护隐私** | 插件不保存读者的密码。只有启用 `autoSave` 时才会在浏览器中保存派生密钥。 |
 | **Claude Code skill** | [`hexo-encrypt-toc`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/skills/hexo-encrypt-toc/SKILL.md) 为任意主题修复加密文章的目录, 且不泄露标题. |
 | **完整测试** | 服务端 100% 行 / 分支 / 函数覆盖, 并用 Playwright 对每个主题做端到端测试. |
 
@@ -128,57 +127,45 @@ encrypt: # hexo-blog-encrypt
     show: true
     text: 解密
 
-  # 将派生出的 AES 密钥缓存到 localStorage, 刷新页面时跳过密码输入.
-  # 默认: false. 可在这里全局开启, 也可在文章信息头中单独开启.
-  # 缓存键为 `hbe.v4.<页面路径>`.
+  # 在可信设备上记住此文章的密钥。默认: false。
   autoSave: false
 
-  # 让同一篇文章的 PBKDF2 salt 在 clean build 之间保持稳定, 文章身份来自
-  # post permalink. 默认: false. 配合 autoSave 时, 适用于
-  # Cloudflare Pages、Vercel、Netlify、GitHub Actions 等每次部署都会从
-  # 干净环境重新生成 HTML 的平台.
-  #
-  # 只稳定 salt; AES-GCM nonce 每次加密仍然随机, 避免 nonce reuse.
-  # 如果文章 permalink 改变, stable salt 也会改变, 该页面已有的
-  # localStorage 缓存会失效.
+  # 让同一 permalink 的 salt 在干净重建后保持不变。默认: false。
   stableSalt: false
 
-  # PBKDF2 迭代次数. 下限: 100_000. 推荐 ≥ 600_000
-  # (OWASP 2023 关于 PBKDF2-SHA256 的推荐). 低于推荐值时构建会打印 warning.
-  # 默认: 250_000.
   kdf:
-    iterations: 250000
+    algorithm: scrypt
+    N: 32768
+    r: 8
+    p: 3
 ```
 
-`autoSave` 读取缓存密钥时会比较缓存中的 salt 与当前页面 salt. 仅 nonce
-变化不会提前删除缓存; 浏览器会使用缓存密钥配合当前页面的 nonce 与密文尝试
-解密. 如果 AES-GCM 认证失败, 该缓存条目会被清除, 访客需要重新输入密码.
+**干净重建。** 在 Cloudflare Pages、Vercel、Netlify 或 GitHub Actions 上部署时，`stableSalt: true` 可以让 `autoSave` 缓存跨构建生效。permalink 改变会使原缓存失效。每次加密的 nonce 仍然随机。浏览器用缓存密钥解锁当前信封；承诺值不匹配或 AES-GCM 认证失败时会清除缓存，提示重新输入密码。
 
-**已保存的密钥及其暴露面.** 保存的密钥位于 `localStorage` 的
-`hbe.v4.<页面路径>`, 在被删除前可在本设备上解锁该文章. 同源运行的任何脚本
-(主题、统计、评论组件或被注入的脚本) 都能读取它, 因此只有在信任站点上所有脚本时
-才开启 `autoSave`. 文章通过已保存的密钥显示后, 上方的 **忘记已保存的密钥**
-按钮可删除该条目. 对某篇文章关闭 `autoSave` 后, 下次访问时会删除该文章已保存的
-密钥; v3 遗留的 `hexo-blog-encrypt:#…` 条目会被自动清除.
+**已保存的密钥。** `autoSave` 在 IndexedDB（`hexo-blog-encrypt` / `keys`）保存不可导出的 CryptoKey：格式 5 保存 HKDF 基础密钥，格式 4 保存 AES-GCM 密钥。升级会清除旧版 localStorage 中的原始密钥；之前自动解锁的读者需重新输入一次密码。没有原始密钥回退；存储不可用时仍可手动解锁。同源脚本无需导出即可使用密钥，所以请在共享设备上保持关闭，并只加载可信脚本。
+
+通过缓存解锁后可点击“忘记已保存的密钥”。主题也可以调用 `window.hexoBlogEncrypt.forget(target?)`；默认清除当前页面第一篇文章的密钥，也可传入非空存储 id 或仍连接在文档中的文章节点。返回的 `Promise<boolean>` 只有在删除事务完成后才为 `true`。关闭 `autoSave` 会在下次访问时清除该文章的缓存。
 
 ### 配置项一览
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `password` | 无 | 加密该文章. `""` 表示不加密, 包括不使用标签加密. 匹配到的标签条目若没有密码, 构建会失败. |
-| `password: { env: NAME }` | 无 | 构建时从环境变量 `NAME` 读取密码 (可用于文章信息头、`encrypt.password` 或 `encrypt.tags[].password`). 变量缺失或为空时构建失败; 密码值不会被打印或渲染. 这只能让密码不出现在配置文件中, 不能保护公开提交的明文 Markdown. |
+| `password: { env: NAME }` | 无 | 构建时从环境变量 `NAME` 读取密码 (可用于文章信息头或 `encrypt.tags[].password`). 变量缺失或为空时构建失败; 密码值不会被打印或渲染. 这只能让密码不出现在配置文件中, 不能保护公开提交的明文 Markdown. |
 | `abstract` | `Here's something encrypted…` | 首页和归档页显示的摘要. |
 | `message` | `Hey, password is required here.` | 密码输入框的提示文字. |
 | `wrong_pass_message` | `Oh, this is an invalid password…` | 密码错误时的行内提示. |
-| `theme` | `default` | 8 个内置主题之一. 未知名称会回退到 `default` 并打印 warning. |
+| `theme` | `default` | 11 个内置主题之一. 未知名称会回退到 `default` 并打印 warning. |
 | `tags` | `[]` | 仅限 `_config.yml`. 标签加密使用的 `{name, password}` 列表. |
 | `decryptButton.show` / `.text` | `true` / `Decrypt` | 是否显示解密按钮及其文字. |
-| `autoSave` | `false` | 将派生密钥缓存到 `localStorage`. |
+| `autoSave` | `false` | 将不可导出的密钥缓存到 IndexedDB。 |
 | `stableSalt` | `false` | 由 permalink 派生 salt, 让缓存密钥在 clean build 后仍然有效. |
-| `kdf.iterations` | `250000` | PBKDF2 迭代次数, 必须是不小于 100,000 的整数. |
+| `kdf.algorithm` | `scrypt` | 默认 `N=32768, r=8, p=3`。[PBKDF2](https://www.rfc-editor.org/rfc/rfc8018) 可选 `pbkdf2-sha256`（默认 `iterations: 600000`）或 `pbkdf2-sha512`（默认 `iterations: 220000`）。 |
 | `silent` | `false` | 隐藏构建时的 info 日志. warning 和 error 仍会输出. |
 | `wrong_hash_message` | `wrong_pass_message` | 已废弃的别名. AES-GCM 对错误密码和篡改给出同样的结果. |
 | `template` | 无 | `theme` 的已废弃别名. |
+
+算法切换、有效的 `kdf.N` / `r` / `p` 组合和 `kdf.iterations` 范围见[配置参考](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Configuration-Reference-zh-CN)。
 
 布尔配置项 (`autoSave`、`stableSalt`、`silent`、`decryptButton.show`) 必须是 `true` 或 `false`. 带引号的 `"true"`/`"false"` 会被接受并打印 warning; 其他值会使构建失败.
 
@@ -271,7 +258,7 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 ```
 
 然后在博客目录中让 Claude Code *"修复我主题中加密文章的目录"*, 或运行
-`/hexo-encrypt-toc`. 详见 [wiki: Encrypted TOC](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC).
+`/hexo-encrypt-toc`. 详见 [wiki: Encrypted TOC](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC-zh-CN)。
 
 ### 加密主题
 
@@ -285,7 +272,10 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) ·
 [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) ·
 [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) ·
-[xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
+[xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) ·
+[minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) ·
+[card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) ·
+[terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 新增主题请参阅 [主题开发](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Theme-Authoring-zh-CN).
 
@@ -294,15 +284,9 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 解密使用 Web Crypto (`crypto.subtle`), 需要 **安全上下文**: HTTPS 或
 `http://localhost`.
 
-| 浏览器 | 最低版本 | 测试方式 |
-| --- | --- | --- |
-| Chromium / Edge | 92+ | 自动: CI 中 Playwright Chromium, Hexo 7 与 8 |
-| Firefox | 90+ | 自动: CI 中 Playwright Firefox |
-| Safari (macOS) | 14+ | 自动: CI 中 Playwright WebKit (WebKit 引擎, 非 Safari 本身) |
-| Safari (iOS) | 14+ | 仅手动测试 |
+CI 在 Hexo 7 上使用 Playwright Chromium、Firefox 和 WebKit，在 Hexo 8 上使用 Chromium。这些是浏览器引擎测试，不代表原生 Safari 最低版本或真实 iOS 设备的验证结果。
 
-最低版本依据 Web Crypto 与语言特性支持; CI 运行的是当前的 Playwright
-浏览器版本, 而非这些最低版本.
+HTML 引用的 `css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js` 都带有 SHA-384 子资源完整性校验。JS 路径区分有无 source map 的版本。请同时部署 HTML 和对应资源，不要改写输出的字节。校验以可信 HTML 为前提，不能保护被恶意主机替换的页面。
 
 在非 localhost 的纯 HTTP 站点上, `crypto.subtle` 为 `undefined`, 无法解密;
 文章会提示 "请通过 HTTPS 打开此页面", 而不是显示密码错误.
@@ -310,8 +294,10 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 
 ## 参与贡献
 
+疑似安全漏洞请按[安全策略](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md)私下报告，不要在公开 issue 中披露。
+
 欢迎提交 issue 和 pull request. 请先阅读
-[CONTRIBUTING.md](./.github/CONTRIBUTING.md). 报告 bug 时请附上复现步骤、日志和
+[CONTRIBUTING.md](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/.github/CONTRIBUTING.md). 报告 bug 时请附上复现步骤、日志和
 配置, 信息不完整的 issue 可能会被关闭.
 
 - [架构](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Architecture-zh-CN)
@@ -321,7 +307,7 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 
 ## 许可
 
-[MIT](./LICENSE)
+[MIT](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/LICENSE)
 
 ## 感谢
 
