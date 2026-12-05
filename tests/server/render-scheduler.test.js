@@ -12,7 +12,7 @@ const expected = scryptSync(password, salt, 32, { N: 8192, r: 1, p: 1 });
 
 // Deterministic frame clock, real event-loop turns. Record registration,
 // firing and cancellation independently, including a frame that fires inline.
-function platform(t, fault) {
+function platform(t, fault, clockStep = fault === 'reject' ? 1 : 20) {
   const timer = globalThis.setTimeout, clear = globalThis.clearTimeout;
   const events = [], frames = new Map(), timers = new Set();
   let clock = 100, id = 0, peak = 0;
@@ -23,7 +23,7 @@ function platform(t, fault) {
     t.after(() => { if (prior) Object.defineProperty(globalThis, name, prior); else delete globalThis[name]; });
   }
   install('document', doc);
-  install('performance', { now: () => (clock += fault === 'reject' ? 1 : fault === 'deadline' ? 12 : 20) });
+  install('performance', { now: () => (clock += clockStep) });
   install('scheduler', { yield: async () => {
     events.push('native');
     if (fault === 'reject') throw Error('native failed');
@@ -121,8 +121,14 @@ for (const fail of [false, true]) {
   });
 }
 
-test('a frame becomes eligible after twelve milliseconds of cooperative work', async t => {
-  const { events } = platform(t, 'deadline');
-  assert.deepEqual(Buffer.from(await derive()), expected);
-  assert.equal(events.filter(e => e === 'frame').length, 8);
-});
+for (const step of [11, 12]) {
+  test(`after ${step} ms, use ${step === 11 ? 'a native task' : 'the next frame'}`, async t => {
+    const { events, frames, timers } = platform(t, 'normal', step);
+    assert.deepEqual(Buffer.from(await derive()), expected);
+    const turns = events.filter(e => e === 'frame' || e === 'native' || e === 'timer' || e === 'watchdog');
+    // Just before the deadline we still yield through the native scheduler;
+    // at the deadline the next checkpoint must give the browser a frame.
+    assert.deepEqual(turns, step === 11 ? Array(4).fill(['frame', 'native']).flat() : Array(8).fill('frame'));
+    assert.equal(frames.size + timers.size, 0);
+  });
+}

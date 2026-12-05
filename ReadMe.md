@@ -55,7 +55,7 @@ Set `theme:` per post or site-wide. All 11 prompts use the same encryption; the 
 
 ## What to know before publishing
 
-Package **v4.2.0** writes format 5 and can still read format 4 posts. It uses scrypt and AES-256-GCM, with no runtime npm dependencies. Readers need HTTPS or localhost. Key caching is **off by default**; leave it off on shared devices.
+Package **v4.2.1** writes format 5 and can still read format 4 posts. It uses scrypt and AES-256-GCM, with no runtime npm dependencies. Readers need HTTPS or localhost. Key caching is **off by default**; leave it off on shared devices.
 
 <details>
 <summary><strong>Passwords, saved keys and rebuilds</strong></summary>

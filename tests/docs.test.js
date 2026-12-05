@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '..');
+const packageVersion = require('../package.json').version;
 const themesDoc = path.join(repoRoot, 'wiki', 'Theme-Authoring.md');
 const contributing = path.join(repoRoot, '.github', 'CONTRIBUTING.md');
 const codeowners = path.join(repoRoot, '.github', 'CODEOWNERS');
@@ -673,6 +674,12 @@ test('browser support describes tested engines, CSP-safe scrypt and optional sto
   });
 });
 
+test('browser support describes the frame-aware scheduler without promising a cached speedup', () => {
+  wikiPair('Browser-Support', (body, zh) => {
+    documents(body, 'scheduler.yield()', 'requestAnimationFrame', zh ? '定时器' : 'timer', zh ? '缓存' : 'cached');
+  });
+});
+
 test('release procedure retries only matching tags and documents the active demo verification gate', () => {
   wikiPair('Release-Process', body => {
     documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
@@ -685,13 +692,13 @@ test('release procedure retries only matching tags and documents the active demo
 test('both README entry points link every theme and explain the package and integrity boundary', () => {
   for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
     const body = read(path.join(repoRoot, name));
-    documents(body, 'v4.2.0', ...GALLERY, ...KDF_DEFAULTS, ...SERVED, 'IndexedDB', 'hexoBlogEncrypt.forget', POLICY);
+    documents(body, `v${packageVersion}`, ...GALLERY, ...KDF_DEFAULTS, ...SERVED, 'IndexedDB', 'hexoBlogEncrypt.forget', POLICY);
     assert.doesNotMatch(body, /250[ ,_]000|Native crypto only|只用原生密码学/);
   }
 });
 
 test('agent pointer distinguishes package and wire versions and names the sole pair exception', () => {
-  documents(read(path.join(repoRoot, 'CLAUDE.md')), '4.2.0', 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
+  documents(read(path.join(repoRoot, 'CLAUDE.md')), packageVersion, 'wire format 5', 'scrypt', 'AES-256-GCM', '_Sidebar.md');
 });
 
 test('upgrade guidance separates legacy read limits from new build limits', () => {

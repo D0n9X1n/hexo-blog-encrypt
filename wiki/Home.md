@@ -8,7 +8,7 @@
 
 ---
 
-## What you get in v4.2.0
+## What you get in v4.2
 
 | | |
 |---|---|

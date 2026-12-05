@@ -85,7 +85,7 @@ grep -rl 'data-hbe-format="5"' public/
 
 If either sentence appears, do not deploy. Check for a nonempty post password and for search indexes, feeds or themes copying plaintext. A format marker proves the filter ran, not that other files are leak-free.
 
-**Upgrading.** Package v4.2.0 writes format 5 but still reads existing format 4 posts, including their legacy PBKDF2 iteration range (1–2147483647). Rebuilding writes format 5: PBKDF2 must use 100000–10000000 iterations and the UTF-8 plaintext must fit within 16 MiB. An old configuration may need adjustment. Older bundles cannot read the new format, so deploy HTML, CSS and JS together. Upgrading purges old raw keys; previously remembered readers enter their password once, then `autoSave`, if enabled, uses IndexedDB.
+**Upgrading.** Since v4.2.0 the plugin writes format 5 but still reads existing format 4 posts, including their legacy PBKDF2 iteration range (1–2147483647). Rebuilding writes format 5: PBKDF2 must use 100000–10000000 iterations and the UTF-8 plaintext must fit within 16 MiB. An old configuration may need adjustment. Older bundles cannot read the new format, so deploy HTML, CSS and JS together. Upgrading purges old raw keys; previously remembered readers enter their password once, then `autoSave`, if enabled, uses IndexedDB.
 
 ## 5. Configure site-wide defaults
 

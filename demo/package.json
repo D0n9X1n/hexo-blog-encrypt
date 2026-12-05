@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "hexo": "^7",
-    "hexo-blog-encrypt": "^4.2.0",
+    "hexo-blog-encrypt": "^4.2.1",
     "hexo-generator-archive": "^2",
     "hexo-generator-category": "^2",
     "hexo-generator-index": "^4",
