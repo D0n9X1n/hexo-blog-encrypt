@@ -9,6 +9,11 @@
 
 const { test, expect } = require('./fixtures');
 
+const { records } = require('../helpers/idb-records');
+const { routeWire } = require('../helpers/route-wire');
+const vectors = require('../fixtures/sp1-vectors.json');
+const frozen = require('../fixtures/v4-10000001.json');
+
 const MULTI = '/multi-posts/';
 const ALPHA = { slug: 'multi-post-alpha', password: 'alpha-pass', secret: 'ALPHA-SECRET-31C4' };
 const BRAVO = { slug: 'multi-post-bravo', password: 'bravo-pass', secret: 'BRAVO-SECRET-8D2E' };
@@ -38,10 +43,6 @@ async function recordDecryptEvents(page) {
 const events = (page) => page.evaluate(() => window.__hbeEvents);
 
 test.describe('multiple encrypted posts on one page (#246)', () => {
-  test.afterEach(async ({ page }) => {
-    await page.evaluate(() => localStorage.clear()).catch(() => {});
-  });
-
   test('each post unlocks independently even though the bundle runs once per post', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -95,11 +96,10 @@ test.describe('multiple encrypted posts on one page (#246)', () => {
     await expect(page.locator('.hbe-decrypted-content#hexo-blog-encrypt')).toHaveCount(2);
 
     // autoSave is on for both: two independent cache entries.
-    const saved = await page.evaluate(() => Object.keys(localStorage)
-      .filter((k) => k.startsWith('hbe.v4.'))
-      .map((k) => JSON.parse(localStorage.getItem(k)).salt));
-    expect(saved).toHaveLength(2);
-    expect(new Set(saved).size).toBe(2);
+    const salts = async () => (await records(page)).map(row => row.salt);
+    await expect.poll(salts).toHaveLength(2);
+    expect(new Set(await salts()).size).toBe(2);
+    expect(await savedKeys(page)).toEqual([MULTI, MULTI + '#1']);
 
     // Reload: both posts auto-decrypt from their own cache entries.
     await page.reload();
@@ -157,10 +157,6 @@ async function pjaxNavigate(page, url, { runScripts = false, events: names = ['p
 }
 
 test.describe('PJAX / SPA navigation (#253)', () => {
-  test.afterEach(async ({ page }) => {
-    await page.evaluate(() => localStorage.clear()).catch(() => {});
-  });
-
   test('plain -> encrypted -> encrypted without reload: one init, one event per reveal', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -297,7 +293,9 @@ test.describe('missing Web Crypto (#254)', () => {
   });
 });
 
-const savedKeys = (page) => page.evaluate(() => Object.keys(localStorage).sort());
+const savedKeys = async page => (await records(page)).map(row => row.id).sort();
+const modes = async page => (await events(page)).map(event => event.mode);
+const autosave = '/autosave-default/';
 
 async function unlock(page, input, password) {
   await input.fill(password);
@@ -305,47 +303,75 @@ async function unlock(page, input, password) {
 }
 
 test.describe('saved keys (#248)', () => {
-  test.afterEach(async ({ page }) => {
-    await page.evaluate(() => localStorage.clear()).catch(() => {});
-  });
-
-  test('removes v3 leftovers and this post\'s entry when autoSave is off; keeps everything else', async ({ page }) => {
-    await page.goto('/encrypted-default/');
+  test('purges legacy raw keys for every post; one manual unlock seeds future cached reloads', async ({ page }) => {
+    await recordDecryptEvents(page);
+    await page.goto('/plain-page/');
     await page.evaluate(() => {
       const entry = JSON.stringify({ version: 4, dk: 'AAAA', salt: 'aa', nonce: 'bb' });
-      localStorage.setItem('hexo-blog-encrypt:#/encrypted-default/', 'v3-key');
+      localStorage.setItem('hexo-blog-encrypt:#/autosave-default/', 'v3-key');
       localStorage.setItem('hexo-blog-encrypt:#/some-other-post/', 'v3-key');
-      localStorage.setItem('hbe.v4./encrypted-default/', entry); // this post, autoSave off
-      localStorage.setItem('hbe.v4./multi-posts/', entry); // another post
-      localStorage.setItem('hexo-blog-encrypt-settings', 'keep'); // similar, not the v3 prefix
+      localStorage.setItem('hbe.v4./autosave-default/', entry);
+      localStorage.setItem('hbe.v4./multi-posts/', entry);
+      localStorage.setItem('hexo-blog-encrypt-settings', 'keep');
       localStorage.setItem('other-app:token', 'keep');
     });
-    await page.reload();
+    await page.goto(autosave);
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).sort()))
+      .toEqual(['hexo-blog-encrypt-settings', 'other-app:token']);
     await expect(page.locator('#hbePass')).toBeVisible();
-    await expect.poll(() => savedKeys(page)).toEqual([
-      'hbe.v4./multi-posts/',
-      'hexo-blog-encrypt-settings',
-      'other-app:token',
-    ]);
-  });
-
-  test('turning autoSave off forgets a key saved earlier', async ({ page }) => {
-    await page.goto('/autosave-default/');
+    expect(await savedKeys(page)).toEqual([]);
+    expect(await modes(page)).toEqual([]);
     await unlock(page, page.locator('#hbePass'), 'hello');
-    await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
-    await expect.poll(() => savedKeys(page)).toEqual(['hbe.v4./autosave-default/']);
-
-    // Rebuild with autoSave: false.
-    await page.route('**/autosave-default/', async (route) => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace('data-auto-save="true"', 'data-auto-save="false"');
-      await route.fulfill({ response, body });
-    });
-    await page.reload();
-    await expect(page.locator('#hbePass')).toBeVisible();
-    await expect(page.locator('body')).not.toContainText('THE SECRET IS BUTTERFLY');
-    await expect.poll(() => savedKeys(page)).toEqual([]);
+    await expect.poll(() => modes(page)).toEqual(['manual']);
+    await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await expect.poll(() => modes(page)).toEqual(['cached']);
+    }
   });
+
+  for (const variants of [false, true]) {
+    test(`autoSave opt-out forgets ${variants ? 'all variants but not another post' : 'the saved key'}`, async ({ page }) => {
+      await page.goto(autosave);
+      await unlock(page, page.locator('#hbePass'), 'hello');
+      await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+      if (variants) {
+        // Seed extra tuples directly: production save deliberately replaces prior variants.
+        await page.evaluate(() => new Promise((resolve, reject) => {
+          const req = indexedDB.open('hexo-blog-encrypt');
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction('keys', 'readwrite');
+            const store = tx.objectStore('keys');
+            const rows = store.getAll();
+            rows.onsuccess = () => {
+              const [row] = rows.result;
+              store.put({ ...row, salt: row.salt === '00'.repeat(32) ? 'ff'.repeat(32) : '00'.repeat(32) });
+              store.put({ ...row, id: '/another-post/' });
+            };
+            tx.oncomplete = () => { db.close(); resolve(); };
+            tx.onabort = () => { db.close(); reject(tx.error); };
+          };
+        }));
+        expect(await savedKeys(page)).toEqual(['/another-post/', autosave, autosave]);
+      }
+      const survivors = variants ? ['/another-post/'] : [];
+      await page.route('**/autosave-default/', async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('data-auto-save="true"', 'data-auto-save="false"');
+        await route.fulfill({ response, body });
+      });
+      await page.reload();
+      await expect(page.locator('#hbePass')).toBeVisible();
+      await expect(page.locator('body')).not.toContainText('THE SECRET IS BUTTERFLY');
+      await expect.poll(() => savedKeys(page)).toEqual(survivors);
+      await page.unroute('**/autosave-default/');
+      await page.reload();
+      await expect(page.locator('#hbePass')).toBeVisible();
+      expect(await savedKeys(page)).toEqual(survivors);
+    });
+  }
 
   test('"Forget saved key" appears after a cached decrypt and clears the entry', async ({ page }) => {
     await page.goto('/autosave-default/');
@@ -354,6 +380,7 @@ test.describe('saved keys (#248)', () => {
     const forget = page.getByRole('button', { name: 'Forget saved key' });
     // Not offered after typing the password.
     await expect(forget).toHaveCount(0);
+    await expect.poll(() => savedKeys(page)).toEqual([autosave]);
 
     await page.reload();
     await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
@@ -382,14 +409,160 @@ test.describe('saved keys (#248)', () => {
     await page.reload();
     await expect(post(page, ALPHA.slug)).toContainText(ALPHA.secret);
     await expect(post(page, BRAVO.slug)).toContainText(BRAVO.secret);
-    const bravoKey = (await savedKeys(page)).find((k) => k.endsWith('#1'));
     await post(page, ALPHA.slug).getByRole('button', { name: 'Forget saved key' }).click();
-    await expect.poll(() => savedKeys(page)).toEqual([bravoKey]);
+    await expect.poll(() => savedKeys(page)).toEqual([MULTI + '#1']);
 
     await page.reload();
     await expect(post(page, ALPHA.slug).locator('input[type="password"]')).toBeVisible();
     await expect(post(page, BRAVO.slug)).toContainText(BRAVO.secret);
   });
+});
+
+function vectorWire(vector) {
+  return {
+    format: '5', autoSave: true, salt: vector.salt, nonce: vector.nonce, ciphertext: vector.envelope,
+    iterations: vector.header.slice(10, 12) === '03' ? '32768' : '100000',
+  };
+}
+
+function auditKeys(page) {
+  return page.addInitScript(() => {
+    window.keyAudit = [];
+    for (const name of ['importKey', 'deriveKey']) {
+      const native = SubtleCrypto.prototype[name];
+      SubtleCrypto.prototype[name] = async function (...args) {
+        const key = await native.apply(this, args);
+        window.keyAudit.push([key.algorithm.name, args[3], key.extractable]);
+        return key;
+      };
+    }
+  });
+}
+
+async function auditUnlocks(page, wire, password, secret) {
+  await routeWire(page, autosave, wire);
+  await page.goto(autosave);
+  await unlock(page, page.locator('#hbePass'), password);
+  const names = new Set();
+  for (const mode of ['manual', 'cached']) {
+    if (mode === 'cached') {
+      await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+      await page.reload();
+    }
+    await expect.poll(() => modes(page), { timeout: wire.format === '4' ? 90000 : 15000 }).toEqual([mode]);
+    await expect(page.locator('.hbe-decrypted-content')).toContainText(secret);
+    const audit = await page.evaluate(() => window.keyAudit);
+    if (mode === 'manual' || wire.format === '5') expect(audit.length).toBeGreaterThan(0);
+    for (const [name, requested, actual] of audit) {
+      expect([requested, actual], `${mode} ${name} extractability`).toEqual([false, false]);
+      names.add(name);
+    }
+  }
+  await page.unroute('**' + autosave);
+  return [...names].sort();
+}
+
+test('v5 SHA256, SHA512 and scrypt pages use only non-extractable keys', async ({ page }) => {
+  await recordDecryptEvents(page);
+  await auditKeys(page);
+  const names = new Set();
+  for (const vector of vectors) {
+    const algorithms = await auditUnlocks(page, vectorWire(vector),
+      Buffer.from(vector.password, 'hex').toString(), Buffer.from(vector.plain, 'hex').toString());
+    for (const algorithm of algorithms) names.add(algorithm);
+  }
+  expect([...names].sort()).toEqual(['AES-GCM', 'HKDF', 'HMAC', 'PBKDF2']);
+});
+
+test('frozen v4 page uses only non-extractable keys on manual and cached reveal', async ({ page }) => {
+  test.setTimeout(120000);
+  await recordDecryptEvents(page);
+  await auditKeys(page);
+  expect(await auditUnlocks(page, { ...frozen, format: '4', autoSave: true }, frozen.password, 'v4 frozen'))
+    .toEqual(['AES-GCM', 'PBKDF2']);
+});
+
+test('a changed KDF binding is evicted before any cached HKDF or decrypt', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.cachedCrypto = 0;
+    for (const method of ['deriveBits', 'deriveKey', 'decrypt']) {
+      const native = SubtleCrypto.prototype[method];
+      SubtleCrypto.prototype[method] = function (...args) {
+        if (method === 'decrypt' || args[0].name === 'HKDF') window.cachedCrypto++;
+        return native.apply(this, args);
+      };
+    }
+  });
+  await recordDecryptEvents(page);
+  await routeWire(page, autosave, vectorWire(vectors[0]));
+  await page.goto(autosave);
+  await unlock(page, page.locator('#hbePass'), Buffer.from(vectors[0].password, 'hex').toString());
+  await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+  await page.reload();
+  await expect.poll(() => modes(page)).toEqual(['cached']);
+  expect(await page.evaluate(() => window.cachedCrypto)).toBeGreaterThan(0);
+
+  await page.unroute('**' + autosave);
+  await routeWire(page, autosave, vectorWire(vectors[1])); // Same salt and cost, different PRF.
+  await page.reload();
+  await expect.poll(() => savedKeys(page)).toEqual([]);
+  expect(await page.evaluate(() => window.cachedCrypto)).toBe(0);
+  expect(await modes(page)).toEqual([]);
+  await expect(page.locator('#hbePass')).toBeVisible();
+});
+
+test('a real blocked IndexedDB upgrade does not prevent manual unlock', async ({ page, context }) => {
+  const holder = await context.newPage();
+  try {
+    await holder.goto(autosave);
+    await holder.evaluate(() => new Promise((resolve, reject) => {
+      const req = indexedDB.open('hexo-blog-encrypt', 1);
+      req.onsuccess = () => { window.heldDb = req.result; resolve(); }; // Don't close on versionchange.
+      req.onerror = () => reject(req.error);
+    }));
+    await page.addInitScript(() => {
+      window.sawBlocked = false;
+      const native = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, version) {
+        const req = native.call(this, name, name === 'hexo-blog-encrypt' ? 2 : version);
+        req.addEventListener('blocked', () => { window.sawBlocked = true; });
+        return req;
+      };
+    });
+    await recordDecryptEvents(page);
+    await page.goto(autosave);
+    await expect.poll(() => page.evaluate(() => window.sawBlocked)).toBe(true);
+    await unlock(page, page.locator('#hbePass'), 'hello');
+    await expect.poll(() => modes(page)).toEqual(['manual']);
+    await expect(page.locator('.hbe-decrypted-content')).toContainText('THE SECRET IS BUTTERFLY');
+  } finally { await holder.close(); }
+});
+
+test('working IDB loads but an uncloneable save still allows manual reveal without persistence', async ({ page }) => {
+  await recordDecryptEvents(page);
+  await page.goto(autosave);
+  await unlock(page, page.locator('#hbePass'), 'hello');
+  await expect.poll(() => savedKeys(page)).toEqual([autosave]);
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (row) {
+      try { return put.call(this, { ...row, uncloneable: () => {} }); }
+      catch (error) { window.saveError = error.name; throw error; }
+    };
+  });
+  await page.reload();
+  await expect.poll(() => modes(page)).toEqual(['cached']);
+  await page.getByRole('button', { name: 'Forget saved key' }).click();
+  await expect.poll(() => savedKeys(page)).toEqual([]);
+  await page.reload();
+  await unlock(page, page.locator('#hbePass'), 'hello');
+  await expect.poll(() => modes(page)).toEqual(['manual']);
+  await expect.poll(() => page.evaluate(() => window.saveError)).toBe('DataCloneError');
+  expect(await savedKeys(page)).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  await page.reload();
+  await expect(page.locator('#hbePass')).toBeVisible();
+  expect(await modes(page)).toEqual([]);
 });
 
 // Serve `path` with <html lang="...">, optionally mutating the body further.
@@ -402,13 +575,9 @@ async function serveWithLang(page, path, lang, mutate = (b) => b) {
 }
 
 test.describe('localized browser messages (#259)', () => {
-  test.afterEach(async ({ page }) => {
-    await page.evaluate(() => localStorage.clear()).catch(() => {});
-  });
-
   test('zh-CN: incompatible-version message', async ({ page }) => {
     await serveWithLang(page, '/encrypted-default/', 'zh-CN',
-      (b) => b.replace('data-hbe-format="4"', 'data-hbe-format="3"'));
+      (b) => b.replace('data-hbe-format="5"', 'data-hbe-format="3"'));
     await page.goto('/encrypted-default/');
     await expect(page.locator('#hexo-blog-encrypt [role="alert"]')).toContainText('插件版本不兼容');
   });
@@ -429,6 +598,7 @@ test.describe('localized browser messages (#259)', () => {
     await page.locator('#hbePass').fill('hello');
     await page.locator('#hbePass').press('Enter');
     await expect(page.locator('body')).toContainText('THE SECRET IS BUTTERFLY');
+    await expect.poll(() => savedKeys(page)).toEqual([autosave]);
     await page.reload();
     const forget = page.getByRole('button', { name: '忘记已保存的密钥' });
     await expect(forget).toBeVisible();
@@ -438,7 +608,7 @@ test.describe('localized browser messages (#259)', () => {
 
   test('unsupported language falls back to English', async ({ page }) => {
     await serveWithLang(page, '/encrypted-default/', 'fr',
-      (b) => b.replace('data-hbe-format="4"', 'data-hbe-format="3"'));
+      (b) => b.replace('data-hbe-format="5"', 'data-hbe-format="3"'));
     await page.goto('/encrypted-default/');
     await expect(page.locator('#hexo-blog-encrypt [role="alert"]')).toContainText('incompatible plugin version');
   });
