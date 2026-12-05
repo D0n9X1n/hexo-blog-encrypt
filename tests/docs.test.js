@@ -481,7 +481,7 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
     }
     for (const slot of [
       '<form id="hbeForm" class="hbe hbe-form">',
-      `class="hbe hbe-input hbe-input-${name}"`,
+      `class="hbe hbe-input hbe-input-${name}${['minimal', 'card', 'terminal'].includes(name) ? '' : ' hbe-classic'}"`,
       `class="hbe hbe-input-field hbe-input-field-${name}" type="password" id="hbePass"`,
       `<label class="hbe hbe-input-label hbe-input-label-${name}" for="hbePass">`,
       `<span class="hbe hbe-input-label-content hbe-input-label-content-${name}">{{hbeMessage}}</span>`,
@@ -495,7 +495,7 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
     const svgs = h.match(/<svg\b[^>]*>/g) || [];
     assert.equal(svgs.length, Number(['wave', 'surge', 'xray'].includes(name)));
     for (const tag of svgs) {
-      assert.match(tag, /\bwidth="100%"/);
+      assert.match(tag, /\bwidth="300%"/);
       assert.match(tag, /viewBox="0 0 1200 60"/);
       assert.match(tag, /aria-hidden="true"/);
       assert.match(tag, /focusable="false"/);
@@ -504,8 +504,9 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
   assert.doesNotMatch(read(path.join(repoRoot, 'tests/fixtures/themes/hbe.default.html')), /aria-live=/);
 });
 
-for (const n of ['minimal', 'card', 'terminal']) {
-  test('new demo source ' + n, () => {
+const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
+for (const n of THEME_NAMES) {
+  test('theme demo source ' + n, () => {
     const md = read(path.join(repoRoot, `demo/source/_posts/theme-${n}.md`));
     const parts = md.split('<!-- more -->');
     assert.equal(parts.length, 2);
@@ -515,12 +516,13 @@ for (const n of ['minimal', 'card', 'terminal']) {
     assert.ok(parts[0].includes('public preview text'));
     assert.ok(!parts[0].includes('the eagle has landed'));
     assert.match(parts[1], /the eagle has landed/);
-    assert.doesNotMatch(md, /PBKDF2|\bv4\b/i);
+    assert.doesNotMatch(md, /PBKDF2|\bv4\b|250[ ,_]000|animates the unlock|reveals the content with|blinking-cursor/i);
+    if (n === 'blink' || n === 'flip') assert.doesNotMatch(md, /stepped lift|tilts the password label/i);
+    if (n === 'default') documents(md, 'scrypt', 'HKDF', 'AES-256-GCM');
   });
 }
 
 // Check each translation against the same wire, asset and navigation contracts.
-const THEME_NAMES = require('./helpers/buildSite').discoverThemes();
 const THEME_LABELS = THEME_NAMES.map(n => `\`${n}\``);
 const POLICY = 'https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/SECURITY.md';
 const SERVED = ['css/hbe.<hex10>.css', 'lib/hbe.<hex10>.js', 'SHA-384'];
@@ -541,6 +543,49 @@ function wikiPair(page, check) {
     }
   }
 }
+
+test('SonicTerm-style sidebar and both Home pages share three ordered topic groups', () => {
+  const groups = [
+    ['User guide', '用户手册', ['Getting-Started', 'Configuration-Reference', 'Tag-Based-Encryption', 'Themes', 'Callbacks-and-MathJax', 'Encrypted-TOC', 'Troubleshooting', 'FAQ']],
+    ['How the plugin works', '插件原理', ['Architecture', 'Security-Model', 'Browser-Support']],
+    ['Build and contribute', '构建与贡献', ['Development', 'Theme-Authoring', 'Release-Process', 'Wiki-Publication', 'Home']],
+  ];
+  const blocks = read(path.join(repoRoot, 'wiki/_Sidebar.md')).trim().split('</details>');
+  wikiPair('Home', (body, suffix) => {
+    const lang = suffix ? 1 : 0;
+    const headings = [...blocks[lang].matchAll(/^\*\*([^*]+)\*\*$/gm)];
+    assert.deepEqual(headings.map(h => h[1]), groups.map(g => g[lang]));
+    const homeHeadings = [...body.matchAll(/^### (.+)$/gm)];
+    assert.deepEqual(homeHeadings.map(h => h[1]), groups.map(g => g[lang]));
+    const links = s => [...s.matchAll(/^- \[[^\]]+\]\(([^)]+)\)/gm)].map(m => m[1]);
+    groups.forEach((group, i) => {
+      const expected = group[2].map(stem => stem + suffix);
+      const section = blocks[lang].slice(headings[i].index, headings[i + 1]?.index);
+      assert.deepEqual(links(section), expected);
+      const homeSection = body.slice(homeHeadings[i].index, homeHeadings[i + 1]?.index).split('\n## ')[0];
+      assert.deepEqual(links(homeSection), expected.filter(stem => stem !== 'Home' + suffix));
+    });
+  });
+});
+
+test('both README entry points show real linked screenshots and put installation before the reference', () => {
+  const prefix = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/';
+  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+    const body = read(path.join(repoRoot, name));
+    const screenshots = [...body.matchAll(/\[!\[([^\]]+)\]\(([^)]+\.webp)\)\]\(([^)]+)\)/g)];
+    assert.deepEqual(screenshots.map(([, , url]) => url), ['unlock', 'wave', 'terminal'].map(s => prefix + s + '.webp'));
+    assert.deepEqual(screenshots.map(([, , , target]) => target), ['card', 'wave', 'terminal'].map(s => `https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/${s}/`));
+    assert.ok(screenshots.every(([, alt]) => alt.trim().length > 8), name);
+    for (const [, , url] of screenshots) {
+      const image = fs.readFileSync(path.join(repoRoot, 'assets/readme', path.basename(url)));
+      assert.equal(image.toString('ascii', 0, 4), 'RIFF');
+      assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+    }
+    const install = body.indexOf('npm install');
+    assert.ok(install > 0 && install < body.indexOf('<details>'), name);
+    assert.ok(screenshots[0].index < install, name);
+  }
+});
 
 test('wiki publication describes the unpaired bilingual navigation mirror', () => {
   wikiPair('Wiki-Publication', (body, zh) => {
@@ -628,11 +673,11 @@ test('browser support describes tested engines, CSP-safe scrypt and optional sto
   });
 });
 
-test('release procedure retries only matching tags and separates demo verification from registry gates', () => {
+test('release procedure retries only matching tags and documents the active demo verification gate', () => {
   wikiPair('Release-Process', body => {
     documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
-      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', '^4.0.3', '^4.2.0', 'css/hbe.style.css',
-      'demo/source/assets/script-order-widget.js', '#279', 'SHA-384', '11', 'data-hbe-format="5"');
+      '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', 'node scripts/verify-demo.js demo/public',
+      'demo/source/assets/script-order-widget.js', '#279', ...SERVED, '11', 'data-hbe-format="5"', 'forget(root)');
     assert.doesNotMatch(body, /gh workflow run publish-gh-packages\.yml --ref master|npm@\^11/);
   });
 });

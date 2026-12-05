@@ -25,37 +25,33 @@
 
 ---
 
-## 选择你的路径
+## 查找指南
 
-侧栏 `_Sidebar.md` 提供按语言分组的导航，也可以从下面的链接开始。
+从[入门指南](Getting-Started-zh-CN)开始，为第一篇文章设密码。侧栏（`_Sidebar.md`）和本页索引采用相同的三组导航。
 
-**第一次使用?** → [入门指南](Getting-Started-zh-CN): 60 秒完成安装和第一篇加密文章.
+### 用户手册
 
-**查找配置项?** → [配置参考](Configuration-Reference-zh-CN): 每个配置项及其默认值.
+- [入门指南](Getting-Started-zh-CN) — 安装插件、加密文章并检查生成的站点。
+- [配置参考](Configuration-Reference-zh-CN) — 查找配置项及其默认值。
+- [按标签加密](Tag-Based-Encryption-zh-CN) — 用一条规则保护多篇文章。
+- [主题](Themes-zh-CN) — 体验全部 11 种密码输入样式。
+- [回调与 MathJax](Callbacks-and-MathJax-zh-CN) — 解锁后重新初始化文章中的脚本。
+- [加密文章目录](Encrypted-TOC-zh-CN) — 生成目录，又不公开正文里的标题。
+- [故障排查](Troubleshooting-zh-CN) — 排查解锁失败或资源缓存过期的问题。
+- [常见问题](FAQ-zh-CN) — 安装、配置和托管问题解答。
 
-**想要自定义外观?** → [主题](Themes-zh-CN): 11 个内置主题, 以及如何编写自己的主题.
+### 插件原理
 
-**文章中嵌入了 JS / MathJax / hljs?** → [回调与 MathJax](Callbacks-and-MathJax-zh-CN): `hexo-blog-decrypt` 事件及完整示例.
+- [架构](Architecture-zh-CN) — 了解文章从 Hexo 构建到浏览器解锁的过程。
+- [安全模型](Security-Model-zh-CN) — 哪些内容受保护、哪些仍公开，何时可以使用缓存的密钥。
+- [浏览器支持](Browser-Support-zh-CN) — 查看 HTTPS、Web Crypto 要求和测试过的浏览器引擎。
 
-**想按标签而不是逐篇加密?** → [按标签加密](Tag-Based-Encryption-zh-CN).
+### 构建与贡献
 
-**这到底有多安全?** → [安全模型](Security-Model-zh-CN): 哪些受保护, 哪些不受保护.
-
-**无法解锁文章？** → [浏览器支持](Browser-Support-zh-CN) 和 [故障排查](Troubleshooting-zh-CN).
-
-**有问题?** → [常见问题](FAQ-zh-CN).
-
-**加密文章的目录 (TOC) 为空或泄露了标题?** → [加密文章目录](Encrypted-TOC-zh-CN), 或用 `hexo-encrypt-toc` skill 让 Claude Code 修复你的主题.
-
-## 维护者
-
-- [架构](Architecture-zh-CN): 模块, 数据格式, 关键文件.
-- [开发](Development-zh-CN): 环境搭建, 测试命令, 工作流规则.
-- [编写主题](Theme-Authoring-zh-CN): 单文件主题约定.
-- [发布流程](Release-Process-zh-CN): 由标签驱动的 npm 和 GitHub Packages 发布.
-- [Wiki 发布](Wiki-Publication-zh-CN): 本 wiki 如何编写, 检查和发布.
-
----
+- [开发](Development-zh-CN) — 准备开发环境并运行测试。
+- [编写主题](Theme-Authoring-zh-CN) — 编写兼容的密码输入界面。
+- [发布流程](Release-Process-zh-CN) — 验证并发布带标签的版本。
+- [Wiki 发布](Wiki-Publication-zh-CN) — 编辑双语页面并发布侧栏。
 
 ## 60 秒上手
 

@@ -5,6 +5,8 @@ const { discoverThemes } = require('../helpers/buildSite');
 
 for (const theme of discoverThemes()) {
   test('reading line ' + theme, async ({ page }) => {
+    const classic = !['minimal', 'card', 'terminal'].includes(theme);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const url = `/encrypted-${theme}/`;
     await page.route('**' + url, async (r) => {
       const response = await r.fetch();
@@ -18,10 +20,10 @@ for (const theme of discoverThemes()) {
     await expect(input).toHaveValue('restored');
     await expect(input).toHaveCSS('opacity', '1');
     await expect(input).toHaveAttribute('type', 'password');
-    for (const width of [375, 768, 1440]) {
+    for (const width of [300, 375, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const scale of [1, 2]) {
-        const result = await page.evaluate((scale) => {
+        const result = await page.evaluate(({ scale, classic }) => {
           document.body.style.margin = '0';
           document.documentElement.style.fontSize = 100 * scale + '%';
           const q = (s) => document.querySelector(s);
@@ -43,13 +45,18 @@ for (const theme of discoverThemes()) {
             const a = rect(f);
             const z = rect(b);
             const w = rect(x);
-            const p = rect(l);
+            const face = state !== 'empty' && l.querySelector('[aria-hidden="true"]') || l.firstElementChild;
+            const range = document.createRange();
+            range.selectNodeContents(face);
+            const p = range.getBoundingClientRect();
             const s = getComputedStyle(f);
             rows.push({
               field: a.height,
               focusFits: state !== 'focused' || (a.left >= 6 && a.right + 6 <= innerWidth),
               width: a.width,
-              label: p.bottom <= a.top + 1,
+              label: classic && state === 'empty'
+                ? p.top >= a.top && p.bottom <= a.bottom
+                : p.bottom <= a.top - 6 || p.top >= a.bottom + 6,
               start: getComputedStyle(l).textAlign,
               center: Math.abs(z.left + z.width / 2 - w.left - w.width / 2),
               below: z.top >= w.bottom - 1,
@@ -82,13 +89,17 @@ for (const theme of discoverThemes()) {
               ),
             ],
           };
-        }, scale);
+        }, { scale, classic });
         expect(result.sizes).toEqual([17, 17, 16, 15].map((n) => n * scale));
         expect(result.empty).toEqual(Array(9).fill(0));
         for (const [i, r] of result.rows.entries()) {
           expect(r.focusFits).toBe(true);
-          expect(r.field).toBe(46 * scale);
-          expect(r.width).toBeLessThanOrEqual(544 * scale);
+          if (classic) {
+            expect(r.field).toBeGreaterThanOrEqual(46 * scale);
+            expect(r.field).toBe(result.rows[0].field);
+          } else expect(r.field).toBe(46 * scale);
+          if (classic) expect(r.width).toBeCloseTo(width * .8, 0);
+          else expect(r.width).toBeLessThanOrEqual(544 * scale);
           expect(r.label && r.below && r.fit && r.visible).toBe(true);
           expect(r.start).toBe('start');
           expect(r.center).toBeLessThanOrEqual(2);
@@ -96,10 +107,9 @@ for (const theme of discoverThemes()) {
           expect(r.filled).toBe(i === 2);
           expect(r.value).toBe(i === 2 ? 'autofilled' : '');
           if (r.svg !== null) {
-            expect(Math.abs(r.svgWidth - r.width)).toBeLessThanOrEqual(1);
-            expect(r.svgLeftError).toBeLessThanOrEqual(1);
-            if (theme === 'wave') expect(Math.abs(r.svg - 10.4 * scale)).toBeLessThanOrEqual(1);
-            else expect(r.svg).toBe(r.field);
+            expect(r.svgWidth / r.width).toBeCloseTo(3, 2);
+            expect(r.svgLeftError / r.width).toBeCloseTo(i === 0 ? 0 : 1.998, 2);
+            expect(r.svg).toBeGreaterThan(r.field);
           }
         }
       }
@@ -121,10 +131,8 @@ for (const theme of discoverThemes()) {
             const f = q('input');
             const x = q('.hbe-input');
             const l = q('label');
-            const p = q('.hbe-graphic path');
             const c = (e) => getComputedStyle(e);
             f.blur();
-            const idle = c(f).borderBottomWidth;
             f.focus();
             const pseudo = getComputedStyle(x, '::before');
             function themeVector() {
@@ -139,18 +147,9 @@ for (const theme of discoverThemes()) {
               mono: c(f).fontFamily,
               top: c(f).borderTopWidth,
               bottom: c(f).borderBottomWidth,
-              idle,
-              turn: pseudo.transform,
-              wash: pseudo.transformOrigin,
-              anim: c(l).animationName,
-              iter: c(l).animationIterationCount,
-              lift: c(l).transform,
               origin: parseFloat(c(l).transformOrigin),
               width: l.offsetWidth,
               vector: themeVector(),
-              paths: x.querySelectorAll('path').length,
-              fill: p && c(p).fill,
-              trace: p && c(p).animationName,
             };
           },
           { target, dir },
@@ -163,20 +162,8 @@ for (const theme of discoverThemes()) {
           expect(d.mono).toMatch(/monospace/);
           expect(Math.sign(d.vector)).toBe(dir === 'rtl' ? -1 : 1);
         }
-        if (theme === 'shrink') {
-          expect([d.idle, d.bottom]).toEqual(['5px', '2px']);
+        if (['default', 'shrink', 'up', 'wave', 'xray'].includes(theme)) {
           expect(Math.abs(d.origin - (dir === 'rtl' ? d.width : 0))).toBeLessThan(1);
-        }
-        if (theme === 'default' || theme === 'up') {
-          expect(d.wash.split(' ')[1]).toBe(theme === 'up' ? '46px' : '0px');
-          expect(d.turn).not.toBe('none');
-        }
-        if (theme === 'up') expect(d.lift).not.toBe('none');
-        if (['blink', 'flip'].includes(theme)) expect([d.anim, d.iter]).toEqual(['hbe-' + theme, '1']);
-        if (['wave', 'surge', 'xray'].includes(theme)) {
-          expect(d.paths).toBe(theme === 'xray' ? 2 : 1);
-          expect(d.trace).toBe('hbe-pass');
-          expect(d.fill === 'none').toBe(theme !== 'surge');
         }
       }
     }

@@ -243,8 +243,8 @@ for (const name of discoverThemes()) {
         expected: [system('Highlight'), '3px', '3px', 'solid'],
         enabledField, idleField, idleButton,
         fieldText: system('FieldText'),
-        wash: s(x, '::before').display,
-        motion: [s(l).animationName, s(l).transform, s(x, '::before').transitionDuration, g ? s(g.firstElementChild).animationName : 'none', spin.animationName],
+        wash: x.querySelector('.hbe-track')?.checkVisibility(),
+        motion: [s(l).animationName, s(l).transitionDuration, s(x, '::after').transitionDuration, g ? s(g).transitionDuration : '0s', spin.animationName],
         cue: [s(f).outlineStyle, s(f).outlineColor, spin.content, spin.borderTopColor, spin.borderInlineEndColor],
         sys: [system('Highlight'), system('ButtonText')],
         svg: g ? s(g).display : 'none',
@@ -254,9 +254,9 @@ for (const name of discoverThemes()) {
     expect(m.focus).toEqual(m.expected);
     for (const sides of [m.enabledField, m.idleField]) expect(sides).toEqual(Array(4).fill([m.fieldText, 'solid', true]));
     expect(m.idleButton).toEqual(Array(4).fill([m.fieldText, 'dashed', true]));
-    expect(m.motion).toEqual(['none', 'none', '0s', 'none', 'none']);
+    expect(m.motion).toEqual(['none', '0s', '0s', '0s', 'none']);
     expect(m.cue).toEqual(['double', m.sys[0], '""', m.sys[1], 'rgba(0, 0, 0, 0)']);
     expect(m.svg).toBe('none');
-    if (name === 'default' || name === 'up') expect(m.wash).toBe('none');
+    if (name === 'default' || name === 'up') expect(m.wash).toBe(false);
   });
 }

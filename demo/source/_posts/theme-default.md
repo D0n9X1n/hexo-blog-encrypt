@@ -17,9 +17,11 @@ This is the public preview text for the **default** theme. The encrypted body is
 
 The password for this post is `hello` — type it in to decrypt.
 
-This text was encrypted at build time with **AES-256-GCM**. The browser derives the AES key from your password via **PBKDF2-SHA256** (250,000 iterations by default; configurable per-post via `kdf.iterations`), then performs the decryption client-side via the Web Crypto API. The GCM auth tag means a tampered ciphertext fails closed with the same wrong-password message — no plaintext leak, no separate HMAC step.
+In `default`, a wash drops into the field and the label shrinks below it. The caption stays there while the field contains a password.
 
-The plugin auto-injects a `<script>` referencing the content-hashed browser bundle (e.g. `lib/hbe.<hash>.js`) and the stylesheet, so encrypted posts work without any theme edits.
+This post uses **scrypt** (N=32768, r=8, p=3) to derive a base key from your password. HKDF-SHA256 derives a separate key for **AES-256-GCM**. The browser checks the key commitment and authentication tag before it displays the decrypted text.
+
+The plugin links the content-hashed `lib/hbe.<hex10>.js` and `css/hbe.<hex10>.css` with SHA-384 integrity checks. You do not need to edit your site theme.
 
 > The secret phrase is **the eagle has landed**.
 

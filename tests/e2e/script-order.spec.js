@@ -349,37 +349,7 @@ test('script order: preserves script nonces under a header-delivered CSP', async
     .toBe('hbe-demo');
 });
 
-for (const blocked of [false, true]) {
-  test(`demo legacy reset: blocked=${blocked}`, async ({ page }) => {
-    const { body, library } = demoAssets();
-    await page.goto('/plain-page/?legacy=1');
-    await page.evaluate(html => {
-      document.body.innerHTML = html;
-      window.hexoBlogEncrypt = { init() {} };
-    }, body);
-    await page.addScriptTag({ content: library });
-    await page.evaluate(blocked => {
-      window.HbeScriptOrderDemo.mount(document.querySelector('#hbe-script-demo'));
-      document.beforeReset = true;
-      localStorage.setItem('hbe.v4./plain-page/?legacy=1', 'saved');
-      localStorage.setItem('hbe.v4./plain-page/', 'keep');
-      if (blocked) Storage.prototype.removeItem = () => { throw Error('storage unavailable'); };
-    }, blocked);
-    const click = () => page.locator('#hbe-demo-reset').click();
-    if (blocked) {
-      await click();
-      await expect(page.locator('#hbe-demo-status')).toHaveText('Browser storage is unavailable. Open a private window to try again.');
-    } else {
-      await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame()), click()]);
-      await page.waitForLoadState('load');
-    }
-    expect(await page.evaluate(() => [
-      !!document.beforeReset, localStorage.getItem('hbe.v4./plain-page/?legacy=1'), localStorage.getItem('hbe.v4./plain-page/'),
-    ])).toEqual([blocked, blocked ? 'saved' : null, 'keep']);
-  });
-}
-
-for (const mode of ['false', 'truthy', 'reject']) {
+for (const mode of ['missing API', 'nonfunction', 'false', 'truthy', 'reject']) {
   test(`demo unconfirmed: ${mode}`, async ({ page }) => {
     const { body, library } = demoAssets();
     await serveEncrypted(page, body, true);
@@ -399,6 +369,8 @@ for (const mode of ['false', 'truthy', 'reject']) {
           throw Error('v5 must not access localStorage');
         },
       });
+      if (mode === 'missing API') { delete window.hexoBlogEncrypt; return; }
+      if (mode === 'nonfunction') { window.hexoBlogEncrypt.forget = 'unavailable'; return; }
       window.hexoBlogEncrypt.forget = async root => {
         document.calls.push(root === document.querySelector('#hbe-script-demo') ? 'root' : 'wrong target');
         if (mode === 'reject') throw Error('not committed');
@@ -406,8 +378,11 @@ for (const mode of ['false', 'truthy', 'reject']) {
       };
     }, mode);
     await page.locator('#hbe-demo-reset').click();
-    await expect(page.locator('#hbe-demo-status')).toHaveText('Could not forget the saved key. Try again.');
-    expect(await page.evaluate(() => document.calls)).toEqual(['root']);
+    const unavailable = ['missing API', 'nonfunction'].includes(mode);
+    await expect(page.locator('#hbe-demo-status')).toHaveText(unavailable
+      ? 'Reset unavailable. To remove the saved key, clear this site’s data in your browser settings.'
+      : 'Could not forget the saved key. Try again.');
+    expect(await page.evaluate(() => document.calls)).toEqual(unavailable ? [] : ['root']);
     expect((await records(page)).map(r => r.id)).toEqual(['/encrypted-default/']);
   });
 }

@@ -6,7 +6,7 @@ The plugin ships 11 password prompts. They share a decryptor, form and error han
 
 ## Gallery (live demo)
 
-Each link goes to a live demo post. Password is `hello`.
+Each link goes to a live demo post. Password is `hello`. The first eight names retain their classic gestures: focus the empty field, type, then move focus away to see the label stay in its filled position. Clear the field and leave it to return to the idle prompt. With reduced motion, the prompt changes state without animating.
 
 | Theme | Demo |
 |---|---|

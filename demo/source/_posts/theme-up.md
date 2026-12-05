@@ -17,7 +17,7 @@ This is the public preview text for the **up** theme. The encrypted body is belo
 
 The password for this post is `hello`.
 
-The `up` theme animates the unlock with an upward slide.
+The `up` baseline rises from the bottom of the field and carries a smaller caption above it. The field stays open after you type.
 
 > The secret phrase is **the eagle has landed**.
 

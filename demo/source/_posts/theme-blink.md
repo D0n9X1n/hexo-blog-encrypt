@@ -17,7 +17,7 @@ This is the public preview text for the **blink** theme. The encrypted body is b
 
 The password for this post is `hello`.
 
-The `blink` theme adds a subtle blinking-cursor visual to the password prompt. Decryption itself is identical across all themes — only the wrapper HTML and CSS class names differ.
+The `blink` label briefly disappears inside the field, then reappears in bold above it. It stays there while the password field has a value.
 
 > The secret phrase is **the eagle has landed**.
 

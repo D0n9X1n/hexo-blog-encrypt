@@ -35,10 +35,11 @@ function ensureUniqueId(el, input) {
 
 function setBusy(form, input, busy) {
   if (form) {
-    form.setAttribute('aria-busy', busy ? 'true' : 'false');
+    const state = busy ? 'true' : 'false';
+    form.setAttribute('aria-busy', state);
     const button = form.querySelector('.hbe-button');
     if (button) {
-      button.setAttribute('aria-busy', busy ? 'true' : 'false');
+      button.setAttribute('aria-busy', state);
       button.disabled = !!busy;
     }
   }
@@ -51,13 +52,14 @@ function setBusy(form, input, busy) {
 function trackFilled(input) {
   if (!input) return;
   const defaults = { autocomplete: 'current-password', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' };
-  for (const [name, value] of Object.entries(defaults)) {
-    if (!input.hasAttribute(name)) input.setAttribute(name, value);
+  for (const name of Object.keys(defaults)) {
+    if (!input.hasAttribute(name)) input.setAttribute(name, defaults[name]);
   }
   const box = input.closest('.hbe-input') || input.parentNode;
-  const sync = () => box.classList.toggle('hbe-input--filled', input.value !== '');
-  input.addEventListener('input', sync);
-  input.addEventListener('change', sync);
+  const sync = () => box.classList.toggle('hbe-input--filled', !!input.value);
+  for (const event of ['input', 'change']) input.addEventListener(event, sync);
+  // A native reset changes value after dispatch and fires no input/change.
+  if (input.form) input.form.addEventListener('reset', () => setTimeout(sync));
   sync();
 }
 

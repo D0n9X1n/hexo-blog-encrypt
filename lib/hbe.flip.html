@@ -11,12 +11,13 @@
   </script>
   <div class="hbe hbe-content">
     <form id="hbeForm" class="hbe hbe-form">
-      <div class="hbe hbe-input hbe-input-flip">
-      <input class="hbe hbe-input-field hbe-input-field-flip" type="password" id="hbePass">
-      <label class="hbe hbe-input-label hbe-input-label-flip" for="hbePass">
-        <span class="hbe hbe-input-label-content hbe-input-label-content-flip">{{hbeMessage}}</span>
-      </label>
-    </div>
+      <div class="hbe hbe-input hbe-input-flip hbe-classic">
+        <input class="hbe hbe-input-field hbe-input-field-flip" type="password" id="hbePass">
+        <label class="hbe hbe-input-label hbe-input-label-flip" for="hbePass">
+          <span class="hbe hbe-input-label-content hbe-input-label-content-flip">{{hbeMessage}}</span>
+          <span class="hbe-roll" aria-hidden="true">{{hbeMessage}}</span>
+        </label>
+      </div>
       <button class="hbe hbe-button{{hbeButtonClass}}" type="submit"><span class="hbe hbe-button-text">{{hbeButtonText}}</span></button>
       <div class="hbe hbe-error" role="alert"></div>
     </form>
