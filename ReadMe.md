@@ -20,18 +20,24 @@ From your Hexo site directory (Node.js 18+, Hexo 5+):
 npm install --save hexo-blog-encrypt
 ```
 
-Add a password to the front matter of **one** post. Use a long, unique passphrase instead of the demo password.
+The simplest option is to put `password:` directly in the YAML front matter at the top of your Markdown post. Replace the example below with a long, unique passphrase and keep the source file private.
 
 ```yaml
 ---
 title: Field notes
 theme: wave
-password: { env: POST_PASSWORD }
+password: "your-own-long-passphrase"
 abstract: Notes from the trip. Ask me for the password.
 ---
 ```
 
-Set `POST_PASSWORD` in your build environment, then run `npx hexo clean && npx hexo generate && npx hexo server`. Open the post, type the passphrase and press **Enter**. Deploy the generated site over **HTTPS**. To protect multiple posts with one rule, use [tag-based encryption](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Tag-Based-Encryption).
+**Optional: keep the password out of source control.** Set `POST_PASSWORD` in your build environment (for example, a CI secret) and replace just the `password:` line above with:
+
+```yaml
+password: { env: POST_PASSWORD }
+```
+
+With either option, run `npx hexo clean && npx hexo generate && npx hexo server`. Open the post, type the actual passphrase and press **Enter**. Deploy the generated site over **HTTPS**. To protect multiple posts with one rule, use [tag-based encryption](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Tag-Based-Encryption).
 
 **What stays public:** the title, the abstract, and any source Markdown or original media you publish separately. Keep private source out of public repositories. A visitor can download the ciphertext and try passwords offline; this is not a substitute for access-controlled hosting. [Security model →](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Security-Model)
 
@@ -56,6 +62,7 @@ Package **v4.2.0** writes format 5 and can still read format 4 posts. It uses sc
 
 | Front matter | Effect |
 | --- | --- |
+| `password: "your-own-long-passphrase"` | Use a password directly from this post’s private Markdown source. |
 | `password: { env: NAME }` | Read the password from the build environment. Also supported in `encrypt.tags[].password`. A missing or empty variable fails the build. |
 | `password: ""` | Keep this post public even if a tag would otherwise encrypt it. |
 

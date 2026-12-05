@@ -20,18 +20,24 @@
 npm install --save hexo-blog-encrypt
 ```
 
-在**一篇文章**的文件头中设置密码。请为自己的文章选择足够长且不重复的口令，不要使用演示密码。
+最简单的方法是直接在 Markdown 文章顶部的 YAML 文件头中填写 `password:`。请将下面的示例值换成足够长且不重复的口令，并妥善保管源文件，不要公开。
 
 ```yaml
 ---
 title: 旅行手记
 theme: wave
-password: { env: POST_PASSWORD }
+password: "your-own-long-passphrase"
 abstract: 这次旅行的记录。想读正文，可以向我索取密码。
 ---
 ```
 
-在构建环境中设置 `POST_PASSWORD`，然后运行 `npx hexo clean && npx hexo generate && npx hexo server`。打开文章，输入口令，按 **Enter** 解锁。正式站点请使用 **HTTPS**。要一次为多篇文章加密，可使用[标签规则](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Tag-Based-Encryption-zh-CN)。
+**可选：不要把密码提交到版本库。** 在构建环境中设置 `POST_PASSWORD`（例如使用 CI 的密钥设置），然后只将上面的 `password:` 一行替换为：
+
+```yaml
+password: { env: POST_PASSWORD }
+```
+
+两种方式都使用相同的构建命令：`npx hexo clean && npx hexo generate && npx hexo server`。打开文章，输入实际口令，按 **Enter** 解锁。正式站点请使用 **HTTPS**。要一次为多篇文章加密，可使用[标签规则](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Tag-Based-Encryption-zh-CN)。
 
 **哪些内容仍然公开？** 标题、摘要，以及你另外发布的 Markdown 源文件或原始媒体都不会因此保密。请勿把私密源文件提交到公开仓库。访客可以下载密文后离线猜测密码；若需要按账号限制访问，请使用具备访问控制的托管服务。[了解安全模型 →](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Security-Model-zh-CN)
 
@@ -56,6 +62,7 @@ abstract: 这次旅行的记录。想读正文，可以向我索取密码。
 
 | 文章文件头 | 作用 |
 | --- | --- |
+| `password: "your-own-long-passphrase"` | 直接使用这篇文章的私有 Markdown 源文件中填写的密码。 |
 | `password: { env: NAME }` | 从构建环境读取密码，也可用于 `encrypt.tags[].password`。变量缺失或为空时，构建会失败。 |
 | `password: ""` | 即使标签匹配加密规则，这篇文章也保持公开。 |
 
