@@ -9,9 +9,9 @@
 // initialised exactly once, guarded by a flag on the element itself (shared by
 // all bundle executions), and every lookup is scoped to its wrapper.
 
-const ui = require('./ui');
+import * as ui from './ui.js';
 const cryptoMod = require('./crypto');
-const dom = require('./dom');
+import * as dom from './dom.js';
 const storage = require('./storage');
 const i18n = require('./i18n');
 

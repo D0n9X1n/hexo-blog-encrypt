@@ -55,7 +55,7 @@ password: { env: POST_PASSWORD }
 
 ## 发布前须知
 
-插件 **v4.2.0** 写入格式 5，仍可读取格式 4 的旧文章。加密使用 scrypt 和 AES-256-GCM，不依赖其他 npm 运行时包。读者需要通过 HTTPS 或 localhost 访问。密钥缓存**默认关闭**，共享设备请保持关闭。
+插件 **v4.2.1** 写入格式 5，仍可读取格式 4 的旧文章。加密使用 scrypt 和 AES-256-GCM，不依赖其他 npm 运行时包。读者需要通过 HTTPS 或 localhost 访问。密钥缓存**默认关闭**，共享设备请保持关闭。
 
 <details>
 <summary><strong>密码、密钥缓存与重新构建</strong></summary>

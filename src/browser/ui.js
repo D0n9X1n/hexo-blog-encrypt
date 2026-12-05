@@ -126,7 +126,7 @@ function addForgetButton(decrypted, labels, onForget) {
   decrypted.parentNode.insertBefore(box, decrypted);
 }
 
-module.exports = {
+export {
   findForm,
   findInput,
   ensureUniqueId,

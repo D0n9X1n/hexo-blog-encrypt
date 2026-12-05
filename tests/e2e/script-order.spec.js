@@ -328,6 +328,31 @@ test('script order: import maps are activated before dependent modules', async (
   expect(errors).toEqual([]);
 });
 
+test('manual scrypt reveal under an external-only CSP', async ({ page }) => {
+  const policy = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'none'; connect-src 'none'";
+  await serveEncrypted(page, '<p id="csp-result">Unlocked</p>', false, { 'content-security-policy': policy });
+  await page.addInitScript(() => {
+    window.violations = [];
+    document.addEventListener('securitypolicyviolation', e => window.violations.push([e.violatedDirective, e.blockedURI]));
+  });
+  // A frame has no implicit /favicon.ico request (which Firefox would
+  // correctly block under default-src 'none'). Exercise the entire signed
+  // reader inside that document without exempting any CSP violations.
+  await page.goto('/plain-page/');
+  const loaded = page.waitForResponse(r => new URL(r.url()).pathname === '/encrypted-default/');
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.src = '/encrypted-default/';
+    document.body.append(frame);
+  });
+  expect((await loaded).headers()['content-security-policy']).toBe(policy);
+  const frame = page.frameLocator('iframe');
+  await submitPassword(frame);
+  await expect(frame.locator('#csp-result')).toHaveText('Unlocked');
+  const state = await frame.locator('body').evaluate(() => [window.decryptEvents, window.violations]);
+  expect(state).toEqual([[{ mode: 'manual', order: [] }], []]);
+});
+
 test('script order: preserves script nonces under a header-delivered CSP', async ({ page }) => {
   const policy = "default-src 'self'; script-src 'self' 'nonce-hbe-demo'; style-src 'self'";
   await serveEncrypted(page, '<script nonce="hbe-demo">window.scriptOrder.push("nonce-initializer")</script>',
