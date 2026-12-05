@@ -57,7 +57,7 @@
     "globals": "^17.13.0",
     "hexo": "^7",
     "hexo-renderer-marked": "^7",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^5.5.0"
   },
   "overrides": {
     "test-exclude@8.0.0": {

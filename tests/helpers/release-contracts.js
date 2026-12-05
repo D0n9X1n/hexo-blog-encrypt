@@ -10,9 +10,15 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
 
   test('YAML contracts use a direct, locked development dependency only', () => {
     const pkg = manifest();
-    assert.equal(pkg.devDependencies['js-yaml'], '^4.1.0');
-    assert.deepEqual(locked()[''].devDependencies, pkg.devDependencies);
-    assert.ok(locked()['node_modules/js-yaml'].dev);
+    const packages = locked();
+    const parser = packages['node_modules/js-yaml'];
+    assert.match(pkg.devDependencies['js-yaml'], /^\^5\.\d+\.\d+$/);
+    assert.deepEqual(packages[''].devDependencies, pkg.devDependencies);
+    assert.equal(parser.dev, true);
+    // npm ls also rejects an installed parser outside the manifest's range.
+    const installed = JSON.parse(execFileSync('npm', ['ls', '--depth=0', '--json', 'js-yaml'], { cwd: repoRoot }));
+    assert.equal(installed.dependencies['js-yaml'].version, parser.version);
+    assert.match(parser.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/);
     assert.deepEqual(pkg.dependencies || {}, {});
     assert.deepEqual(pkg.files, ['index.js', 'src/server/', 'lib/']);
   });
