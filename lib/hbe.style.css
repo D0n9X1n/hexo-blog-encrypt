@@ -10,6 +10,35 @@
   --hbe-radius: 3px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :where(:root) {
+    --hbe-surface: #202A34;
+    --hbe-ink: #EFF3F6;
+    --hbe-rule: #97A9B6;
+    --hbe-accent: #9CC9F5;
+    --hbe-well: #293540;
+    --hbe-error: #FFB5BC;
+  }
+}
+
+:where([data-theme="dark"], .dark, .dark-mode, [data-user-color-scheme="dark"]) {
+  --hbe-surface: #202A34;
+  --hbe-ink: #EFF3F6;
+  --hbe-rule: #97A9B6;
+  --hbe-accent: #9CC9F5;
+  --hbe-well: #293540;
+  --hbe-error: #FFB5BC;
+}
+
+:where([data-theme="light"], [data-user-color-scheme="light"]) {
+  --hbe-surface: #FCFDFE;
+  --hbe-ink: #202A34;
+  --hbe-rule: #677684;
+  --hbe-accent: #28588A;
+  --hbe-well: #EEF2F5;
+  --hbe-error: #973444;
+}
+
 .hbe-container,
 .hbe-container *,
 .hbe-container ::before,
@@ -156,5 +185,12 @@
   border: 1px solid currentColor;
   border-radius: var(--hbe-radius);
   margin-block-start: .75rem;
+  padding: .5rem .75rem;
+}
+
+.hbe-forget-button {
+  background: transparent;
+  color: var(--hbe-ink);
+  border-color: var(--hbe-rule);
   padding: .5rem .75rem;
 }
