@@ -7,21 +7,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { buildSite } = require('../helpers/buildSite.js');
+const { openV5 } = require('../helpers/open-v5.js');
 
-// v4 wire-format constants pinned by the plugin contract. Re-stated here
+// v5 wire-format constants pinned by the plugin contract. Re-stated here
 // (instead of imported) so any drift in src/server/* fails loudly.
 const SECRET_NEEDLE = 'THE SECRET IS BUTTERFLY';
 const DEFAULT_MESSAGE = 'Hey, password is required here.';
 const DEFAULT_ABSTRACT =
   "Here's something encrypted, password is required to continue reading.";
-const PBKDF2_ITERS = 250000;
-const KEY_BYTES = 32;
 const SALT_HEX = 64;       // 32 bytes
 const NONCE_HEX = 24;      // 12 bytes
-const HASH = 'sha256';
-const CIPHER_NAME = 'aes-256-gcm';
-const TAG_BYTES = 16;
-const FORMAT_VERSION = '4';
+const FORMAT_VERSION = '5';
 
 const REQUIRED_DATA_ATTRS = [
   'data-hbe-format=',
@@ -37,22 +33,6 @@ const PLACEHOLDER_PREFIX = '{{hbe';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BUNDLE_PATH = path.join(REPO_ROOT, 'lib', 'hbe.bundle.js');
-
-// Independent v4 GCM round-trip: catches algorithm drift in src/server/crypto.js
-// without sharing code with the SUT.
-function decryptHbeV4({ password, saltHex, nonceHex, ciphertextHex, iterations }) {
-  const iter = iterations || PBKDF2_ITERS;
-  const salt = Buffer.from(saltHex, 'hex');
-  const nonce = Buffer.from(nonceHex, 'hex');
-  const blob = Buffer.from(ciphertextHex, 'hex');
-  if (blob.length < TAG_BYTES) throw new Error('ciphertext shorter than auth tag');
-  const tag = blob.subarray(blob.length - TAG_BYTES);
-  const ct = blob.subarray(0, blob.length - TAG_BYTES);
-  const key = crypto.pbkdf2Sync(password, salt, iter, KEY_BYTES, HASH);
-  const decipher = crypto.createDecipheriv(CIPHER_NAME, key, nonce);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
-}
 
 function extractPayload(html) {
   const m = (re) => {
@@ -135,9 +115,9 @@ test('criterion 4: empty-string front-matter password disables encryption even w
 });
 
 // ---------------------------------------------------------------------------
-// Criterion 5 — full pipeline emits all v4 wire-format pieces
+// Criterion 5 — full pipeline emits all v5 wire-format pieces
 // ---------------------------------------------------------------------------
-test('criterion 5: front-matter password produces a fully-rendered v4 hbe wrapper', async () => {
+test('criterion 5: front-matter password produces a fully-rendered v5 hbe wrapper', async () => {
   hexo.config.encrypt = {};
   const data = makeSyntheticData({
     title: 'fm-password',
@@ -182,7 +162,7 @@ test('criterion 6: tag-only encryption produces ciphertext decryptable with the 
   assert.equal(data.encrypt, true);
 
   const payload = extractPayload(data.content);
-  const plaintext = decryptHbeV4({ password: 'tagpass', ...payload });
+  const plaintext = openV5({ password: 'tagpass', ...payload });
   assert.ok(plaintext.includes(SECRET_NEEDLE));
 });
 
@@ -201,10 +181,10 @@ test('criterion 7: front-matter password wins over tag password', async () => {
   assert.equal(data.encrypt, true);
 
   const payload = extractPayload(data.content);
-  const ok = decryptHbeV4({ password: 'fmpass', ...payload });
+  const ok = openV5({ password: 'fmpass', ...payload });
   assert.ok(ok.includes(SECRET_NEEDLE));
 
-  assert.throws(() => decryptHbeV4({ password: 'tagpass', ...payload }));
+  assert.throws(() => openV5({ password: 'tagpass', ...payload }));
 });
 
 // ---------------------------------------------------------------------------
@@ -276,7 +256,7 @@ test('regression: tag-only encryption fires when post.tags is a Warehouse-Query-
     'plaintext secret MUST NOT appear in rendered output');
 
   const payload = extractPayload(data.content);
-  const plaintext = decryptHbeV4({ password: 'tagpass', ...payload });
+  const plaintext = openV5({ password: 'tagpass', ...payload });
   assert.ok(plaintext.includes(SECRET_NEEDLE));
 });
 
@@ -297,7 +277,7 @@ test('regression: tag-only encryption fires when post.tags exposes .toArray() (W
   assert.equal(data.encrypt, true);
   assert.equal(data.content.indexOf(SECRET_NEEDLE), -1);
   const payload = extractPayload(data.content);
-  assert.ok(decryptHbeV4({ password: 'tagpass', ...payload }).includes(SECRET_NEEDLE));
+  assert.ok(openV5({ password: 'tagpass', ...payload }).includes(SECRET_NEEDLE));
 });
 
 test('regression: post.tags = null/undefined does NOT crash and leaves post unencrypted', async () => {
@@ -414,11 +394,14 @@ test('stableSalt opt-in: same permalink built twice reuses salt but not nonce', 
 
   const pa = extractPayload(a.content);
   const pb = extractPayload(b.content);
+  const expectedSalt = crypto.createHash('sha256')
+    .update('hexo-blog-encrypt:v5:stableSalt:\0' + opts.permalink).digest('hex');
+  assert.equal(pa.saltHex, expectedSalt);
   assert.equal(pa.saltHex, pb.saltHex, 'same permalink must derive the same stable salt');
   assert.notEqual(pa.nonceHex, pb.nonceHex, 'nonce must remain random');
   assert.notEqual(pa.ciphertextHex, pb.ciphertextHex, 'fresh nonce keeps ciphertext different');
-  assert.ok(decryptHbeV4({ password: 'shared', ...pa }).includes('<p>same</p>'));
-  assert.ok(decryptHbeV4({ password: 'shared', ...pb }).includes('<p>same</p>'));
+  assert.ok(openV5({ password: 'shared', ...pa }).includes('<p>same</p>'));
+  assert.ok(openV5({ password: 'shared', ...pb }).includes('<p>same</p>'));
 });
 
 test('stableSalt opt-in: different permalinks produce different salts', async () => {
@@ -505,7 +488,7 @@ test('numeric password from YAML (password: 12345) still works', async () => {
   await hexo.execFilter('after_post_render', data, { context: hexo });
   assert.equal(data.encrypt, true);
   const p = extractPayload(data.content);
-  const pt = decryptHbeV4({ password: '12345', ...p });
+  const pt = openV5({ password: '12345', ...p });
   assert.ok(pt.includes(SECRET_NEEDLE));
 });
 
@@ -535,10 +518,10 @@ test('filter idempotence: re-running the filter does NOT re-encrypt the wrapper'
     'wrapper content must not be re-wrapped');
   assert.equal(data.encrypt, snapshot.encrypt);
   assert.equal(data.origin, snapshot.origin);
-  // And the result must still parse as a single v4 wrapper (no nested ones).
+  // And the result must still parse as a single v5 wrapper (no nested ones).
   const wrappers = data.content.match(/data-hbe-format=/g) || [];
   assert.equal(wrappers.length, 1,
-    `expected exactly 1 v4 wrapper after re-run, got ${wrappers.length}`);
+    `expected exactly 1 v5 wrapper after re-run, got ${wrappers.length}`);
 });
 
 // ---------------------------------------------------------------------------
@@ -553,7 +536,7 @@ test('idempotence marker: user FM "encrypt: true" with password STILL encrypts',
   await hexo.execFilter('after_post_render', data, { context: hexo });
   assert.equal(data.encrypt, true);
   assert.match(data.content, /class="hbe hbe-container"/);
-  assert.match(data.content, /data-hbe-format="4"/);
+  assert.match(data.content, /data-hbe-format="5"/);
 });
 
 test('idempotence marker: user FM "origin: <anything>" does NOT skip encryption', async () => {
@@ -577,7 +560,7 @@ test('idempotence marker: an external filter that pre-sets data.origin is NOT mi
   data.origin = data.content; // simulate another plugin setting origin === content
   await hexo.execFilter('after_post_render', data, { context: hexo });
   assert.equal(data.encrypt, true);
-  assert.match(data.content, /data-hbe-format="4"/);
+  assert.match(data.content, /data-hbe-format="5"/);
 });
 
 // ---------------------------------------------------------------------------
@@ -672,14 +655,14 @@ test('wrapper script src hash matches the SHA-256(bundle) hash the generator emi
 });
 
 // ---------------------------------------------------------------------------
-// v4 NEW: data-kdf-iterations matches the resolved iteration count
+// data-kdf-iterations matches the resolved scrypt N or PBKDF2 iteration count
 // ---------------------------------------------------------------------------
-test('data-kdf-iterations equals resolved kdf.iterations (default 250000) as string', async () => {
+test('data-kdf-iterations equals the default scrypt N (32768) as a string', async () => {
   hexo.config.encrypt = {};
   const data = makeSyntheticData({ title: 'kdf-default', password: 'p' });
   await hexo.execFilter('after_post_render', data, { context: hexo });
   const p = extractPayload(data.content);
-  assert.equal(p.kdfIterations, String(PBKDF2_ITERS));
+  assert.equal(p.kdfIterations, '32768');
 });
 
 test('data-kdf-iterations honours user-set kdf.iterations (and matches server-side PBKDF2 count)', async () => {
@@ -693,7 +676,7 @@ test('data-kdf-iterations honours user-set kdf.iterations (and matches server-si
   const p = extractPayload(data.content);
   assert.equal(p.kdfIterations, '600000');
   // And decrypt with 600000 iterations (server-side count must match).
-  const pt = decryptHbeV4({ password: 'p', iterations: 600000, ...p });
+  const pt = openV5({ password: 'p', ...p });
   assert.ok(pt.includes(SECRET_NEEDLE));
 });
 
@@ -753,9 +736,9 @@ test('data-whm differs from data-wpm when user explicitly sets wrong_hash_messag
 });
 
 // ---------------------------------------------------------------------------
-// v4 NEW: format-version pin
+// Format-version pin
 // ---------------------------------------------------------------------------
-test('data-hbe-format equals "4"', async () => {
+test('data-hbe-format equals "5"', async () => {
   hexo.config.encrypt = {};
   const data = makeSyntheticData({ title: 'fmt', password: 'p' });
   await hexo.execFilter('after_post_render', data, { context: hexo });
@@ -903,7 +886,7 @@ for (const where of ['front matter', 'encrypt.tags']) {
       assert.ok(logs.lines.every((l) => !l.includes(ENV_VALUE)), 'env value must not be logged');
       if (where === 'front matter') assert.deepEqual(data.password, ref, 'front matter not rewritten');
       const payload = extractPayload(data.content);
-      assert.ok(decryptHbeV4({ password: ENV_VALUE, ...payload }).includes(SECRET_NEEDLE));
+      assert.ok(openV5({ password: ENV_VALUE, ...payload }).includes(SECRET_NEEDLE));
     });
   });
 
@@ -927,12 +910,12 @@ for (const where of ['front matter', 'encrypt.tags']) {
 }
 
 // ---------------------------------------------------------------------------
-// #252 — the filter is async (Hexo awaits it) so PBKDF2 does not block the loop.
+// #252 — the filter is async (Hexo awaits it) so key derivation does not block the loop.
 // ---------------------------------------------------------------------------
 test('#252: after_post_render filter returns a Promise and concurrent posts all decrypt', async () => {
   hexo.config.encrypt = {};
-  const fn = hexo.extend.filter.list('after_post_render').find((f) => f.name === 'v4Filter');
-  assert.ok(fn, 'v4Filter must be registered');
+  const fn = hexo.extend.filter.list('after_post_render').find((f) => f.name === 'v5Filter');
+  assert.ok(fn, 'v5Filter must be registered');
   const probe = makeSyntheticData({ title: 'async-probe', password: 'p' });
   const ret = fn.call(hexo, probe);
   assert.ok(ret instanceof Promise, 'filter must return a Promise');
@@ -943,7 +926,7 @@ test('#252: after_post_render filter returns a Promise and concurrent posts all 
   await Promise.all(posts.map((d) => hexo.execFilter('after_post_render', d, { context: hexo })));
   posts.forEach((d, i) => {
     assert.equal(d.encrypt, true);
-    assert.ok(decryptHbeV4({ password: `pw${i + 1}`, ...extractPayload(d.content) }).includes(SECRET_NEEDLE));
+    assert.ok(openV5({ password: `pw${i + 1}`, ...extractPayload(d.content) }).includes(SECRET_NEEDLE));
   });
 });
 
@@ -1071,7 +1054,7 @@ test('hexo.config.encrypt = true (YAML boolean) does not crash; uses defaults', 
   await hexo.execFilter('after_post_render', data, { context: hexo });
   // Defaults applied; encryption proceeds because FM password is present.
   assert.equal(data.encrypt, true);
-  assert.match(data.content, /data-hbe-format="4"/);
+  assert.match(data.content, /data-hbe-format="5"/);
 });
 
 test('hexo.config.encrypt = "string" (malformed config) does not crash; uses defaults', async () => {

@@ -15,14 +15,14 @@ const CSS_PATH = path.join(REPO_ROOT, 'lib', 'hbe.style.css');
 const BUNDLE_PATH = path.join(REPO_ROOT, 'lib', 'hbe.bundle.js');
 const BUNDLE_SOURCEMAP_PATH = path.join(REPO_ROOT, 'lib', 'hbe.bundle.js.map');
 
-const FORMAT_VERSION = '4';
-const STABLE_SALT_NAMESPACE = 'hexo-blog-encrypt:v4:stableSalt:';
+const FORMAT_VERSION = '5';
+const STABLE_SALT_NAMESPACE = 'hexo-blog-encrypt:v5:stableSalt:';
 
 // Per-instance Symbol so user front-matter keys can never collide with our
 // idempotence marker. We deliberately do NOT use Symbol.for(...) (a global
 // registry) — a per-process Symbol guarantees external code cannot fabricate
 // the marker even by accident.
-const HBE_ENCRYPTED = Symbol('hexo-blog-encrypt.v4.encrypted');
+const HBE_ENCRYPTED = Symbol('hexo-blog-encrypt.v5.encrypted');
 
 function normalizeRoot(root) {
   if (typeof root !== 'string') return '/';
@@ -91,7 +91,7 @@ function register(hexo) {
     sourcemapPath: BUNDLE_SOURCEMAP_PATH,
   });
 
-  hexo.extend.filter.register('after_post_render', async function v4Filter(data) {
+  hexo.extend.filter.register('after_post_render', async function v5Filter(data) {
     // Idempotence: stamp a per-instance Symbol on `data` after a successful
     // pass so re-entry on the same object is a no-op. We deliberately do NOT
     // use `data.encrypt === true` (a user-set "please encrypt" front-matter
@@ -154,7 +154,7 @@ function register(hexo) {
       && typeof data.permalink === 'string'
       && data.permalink.length > 0;
     const { salt, nonce, ciphertext } = await encrypt(plaintext, cfg.password, {
-      iterations: cfg.kdf.iterations,
+      kdf: cfg.kdf,
       salt: stableSaltEnabled ? stableSaltFromPermalink(data.permalink) : undefined,
     });
 
@@ -175,7 +175,7 @@ function register(hexo) {
       whm: cfg.wrong_hash_message,
       buttonClass: buttonShow ? '' : ' hbe-button-hidden',
       buttonText,
-      kdfIterations: cfg.kdf.iterations,
+      kdfIterations: cfg.kdf.N ?? cfg.kdf.iterations,
       autoSave: !!cfg.autoSave,
     });
 
