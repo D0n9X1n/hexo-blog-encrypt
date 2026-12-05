@@ -71,10 +71,12 @@ function load(binding) {
 // Drop legacy raw keys by name only; never read or migrate their values.
 function purgeLegacy() {
   try {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
+    const drop = [];
+    for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith('hexo-blog-encrypt:#') || k.startsWith('hbe.v4.'))) localStorage.removeItem(k);
+      if (k && (k.startsWith('hexo-blog-encrypt:#') || k.startsWith('hbe.v4.'))) drop.push(k);
     }
+    for (const k of drop) localStorage.removeItem(k);
   } catch (_e) { /* storage disabled — nothing to clean */ }
 }
 

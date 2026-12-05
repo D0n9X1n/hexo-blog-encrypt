@@ -13,11 +13,11 @@ const PASSWORD = 'correct horse battery staple';
 // Read the envelope independently of the producer, including its commitment.
 function recover({ salt, nonce, ciphertext }, ikm) {
   const aad = Buffer.concat([ciphertext.subarray(0, 16), salt, nonce]);
-  const key = crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:enc', 32);
-  const commitment = crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:cmt', 32);
-  assert.deepEqual(ciphertext.subarray(16, 48), Buffer.from(commitment));
+  const key = Buffer.from(crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:enc', 32));
+  const commitment = Buffer.from(crypto.hkdfSync('sha256', ikm, aad, 'hexo-blog-encrypt:v5:cmt', 32));
+  assert.deepEqual(ciphertext.subarray(16, 48), commitment);
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
-  decipher.setAAD(Buffer.concat([aad, Buffer.from(commitment)]));
+  decipher.setAAD(Buffer.concat([aad, commitment]));
   decipher.setAuthTag(ciphertext.subarray(-16));
   const frame = Buffer.concat([decipher.update(ciphertext.subarray(48, -16)), decipher.final()]);
   const end = 4 + frame.readUInt32BE(0);

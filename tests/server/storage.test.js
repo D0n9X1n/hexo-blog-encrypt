@@ -152,6 +152,22 @@ test('purgeLegacy removes both raw-key namespaces without reading values or dele
   assert.equal(reads, 0);
 });
 
+test('purgeLegacy removes all legacy keys when deletion reorders the remaining keys', (t) => {
+  let keys = ['hbe.v4./a', 'hexo-blog-encrypt:#/a', 'app', 'hbe.v4./b', 'hexo-blog-encrypt:#/b', 'settings'];
+  let reads = 0;
+  stubGlobal(t, 'localStorage', { value: {
+    get length() { return keys.length; },
+    key: i => keys[i],
+    getItem() { reads++; },
+    removeItem(key) { keys = keys.filter(k => k !== key).reverse(); },
+  } });
+
+  purgeLegacy();
+
+  assert.deepEqual(keys.sort(), ['app', 'settings']);
+  assert.equal(reads, 0);
+});
+
 test('purgeLegacy tolerates a throwing localStorage getter', (t) => {
   stubGlobal(t, 'localStorage', { get() { throw new DOMException('disabled', 'SecurityError'); } });
   assert.doesNotThrow(purgeLegacy);
