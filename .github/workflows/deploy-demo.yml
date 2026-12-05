@@ -50,10 +50,11 @@ jobs:
       # workflow_run could clobber the demo with stale content. Skip if so.
       - name: Verify deploying the current master HEAD
         if: github.event_name == 'workflow_run'
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           git fetch --quiet origin master
           REMOTE_SHA=$(git rev-parse origin/master)
-          HEAD_SHA="${{ github.event.workflow_run.head_sha }}"
           if [ "$REMOTE_SHA" != "$HEAD_SHA" ]; then
             echo "::notice::Skipping stale deploy: workflow_run head_sha=$HEAD_SHA but origin/master=$REMOTE_SHA"
             echo "stale=true" >> "$GITHUB_OUTPUT"

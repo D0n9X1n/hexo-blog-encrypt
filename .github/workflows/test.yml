@@ -41,8 +41,10 @@ jobs:
 
       - name: Install fixture site dependencies (Hexo ${{ matrix.hexo }})
         working-directory: tests/fixtures/hexo-site
+        env:
+          HEXO: ${{ matrix.hexo }}
         run: |
-          npm pkg set "dependencies.hexo=^${{ matrix.hexo }}"
+          npm pkg set "dependencies.hexo=^$HEXO"
           npm install --no-audit --no-fund
           node -p "'fixture hexo ' + require('hexo/package.json').version"
 
@@ -77,7 +79,7 @@ jobs:
           retention-days: 7
 
   release-tooling:
-    # Offline tests for the GitHub Release notes generator (fake gh, temp git repos).
+    # Offline tests for release notes and mirror identity (fake gh, temp git repos).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -93,6 +95,9 @@ jobs:
 
       - name: release-notes.sh test
         run: bash scripts/test-release-notes.sh
+
+      - name: Mirror release identity tests
+        run: bash scripts/test-resolve-gh-pkg-ref.sh
 
   # Real Hexo build + real browsers. Every engine runs the full suite against
   # the Hexo 7 fixture; Chromium also runs it against Hexo 8 (the Hexo major
@@ -124,8 +129,10 @@ jobs:
 
       - name: Install fixture site dependencies (Hexo ${{ matrix.hexo }})
         working-directory: tests/fixtures/hexo-site
+        env:
+          HEXO: ${{ matrix.hexo }}
         run: |
-          npm pkg set "dependencies.hexo=^${{ matrix.hexo }}"
+          npm pkg set "dependencies.hexo=^$HEXO"
           npm install --no-audit --no-fund
           node -p "'fixture hexo ' + require('hexo/package.json').version"
 
@@ -136,10 +143,15 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright browser (${{ matrix.browser }})
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: npx playwright install --with-deps "$BROWSER"
 
       - name: Run Playwright tests (${{ matrix.browser }}, shard ${{ matrix.shard }}/2)
-        run: npx playwright test --config tests/e2e/playwright.config.js --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+        run: npx playwright test --config tests/e2e/playwright.config.js --project="$BROWSER" --shard="$SHARD/2"
 
       - name: Upload Playwright report
         if: failure()

@@ -102,6 +102,140 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
     for (const key of ['key', 'restore-keys']) assert.ok(cache.with[key].includes('node24-'));
   });
 
+  const mirrorJob = () => workflow('publish-gh-packages.yml').jobs.publish;
+  const unconditional = step => {
+    assert.equal(step.if, undefined);
+    assert.equal(step['continue-on-error'], undefined);
+  };
+  const tmpDir = t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hbe-release-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+  const tagEnv = { INPUT_TAG: '${{ inputs.tag }}', EVENT_REF: '${{ github.ref }}' };
+
+  test('the first mirror step checks the actual event tag without a checkout or external commands', t => {
+    const [guard] = mirrorJob().steps;
+    unconditional(guard);
+    assert.deepEqual(guard.env, tagEnv);
+    assert.equal(guard.uses, undefined);
+    const cwd = tmpDir(t);
+    for (const [input, ref, valid] of [
+      ['', 'refs/tags/v4.2.0', true], ['v4.2.0-rc.1', 'refs/tags/v4.2.0-rc.1', true],
+      ['', 'refs/heads/v4.2.0', false], ['v4.2.0', 'refs/heads/master', false],
+      ['v4.2.0', 'refs/tags/v4.3.0', false], ['', 'v4.2.0', false], ['', '', false],
+      ['', 'refs/tags/v4.2', false], ['', 'refs/tags/v4.2.0;extra', false],
+    ]) {
+      const result = spawnSync('/bin/bash', ['-c', guard.run], { cwd, encoding: 'utf8', env: { PATH: '', INPUT_TAG: input, EVENT_REF: ref } });
+      assert.equal(result.status, valid ? 0 : 1, `${input} / ${ref}: ${result.stderr}`);
+      if (!valid) assert.ok(result.stderr.trim());
+    }
+    assert.deepEqual(fs.readdirSync(cwd), []);
+  });
+
+  test('immutable checkout and release identity proof precede all setup and installs', t => {
+    const [, checkout, proof] = mirrorJob().steps;
+    unconditional(checkout);
+    assert.ok(checkout.uses.startsWith('actions/checkout@'));
+    assert.deepEqual(checkout.with, { ref: '${{ github.sha }}', 'fetch-depth': 0, 'fetch-tags': true, 'persist-credentials': false });
+    unconditional(proof);
+    assert.deepEqual(proof.env, { ...tagEnv, EVENT_SHA: '${{ github.sha }}' });
+    assert.ok(proof.id);
+    const lines = proof.run.trim().split('\n');
+    assert.equal(lines[0], 'set -euo pipefail');
+    assert.ok(lines.findIndex(l => l.includes('scripts/resolve-gh-pkg-ref.sh')) > 0);
+    const output = path.join(tmpDir(t), 'output');
+    fs.writeFileSync(output, '');
+    const result = spawnSync('/bin/bash', ['-c', proof.run], { cwd: repoRoot, encoding: 'utf8',
+      env: { ...process.env, INPUT_TAG: '', EVENT_REF: 'refs/heads/master', EVENT_SHA: '', GITHUB_OUTPUT: output } });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(read(output), '', 'a failed proof must not emit a step output');
+    const cwd = tmpDir(t);
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    fs.mkdirSync(path.join(cwd, 'scripts'));
+    fs.copyFileSync(path.join(repoRoot, 'scripts/resolve-gh-pkg-ref.sh'), path.join(cwd, 'scripts/resolve-gh-pkg-ref.sh'));
+    fs.writeFileSync(path.join(cwd, 'package.json'), '{"version":"4.2.0"}');
+    git('add', '.');
+    git('-c', 'commit.gpgSign=false', 'commit', '-qm', 'release');
+    git('-c', 'tag.gpgSign=false', 'tag', '-a', 'v4.2.0', '-m', 'release');
+    const valid = spawnSync('/bin/bash', ['-c', proof.run], { cwd, encoding: 'utf8',
+      env: { ...process.env, INPUT_TAG: '', EVENT_REF: 'refs/tags/v4.2.0', EVENT_SHA: git('rev-parse', 'HEAD'), GITHUB_OUTPUT: output } });
+    assert.equal(valid.status, 0, valid.stderr);
+    assert.equal(read(output), 'version=4.2.0\n');
+  });
+
+  test('mirror lookup uses only the proved version; credentials, tests, pack, rewrite and publish remain scoped', () => {
+    const w = workflow('publish-gh-packages.yml');
+    const { steps } = w.jobs.publish;
+    const skip = steps.findIndex(s => s.run?.includes('npm view'));
+    const proof = steps[2];
+    const version = '${{ steps.' + proof.id + '.outputs.version }}';
+    assert.equal(steps[skip].env.VERSION, version);
+    assert.ok(steps[skip].run.includes('npm view "@d0n9x1n/hexo-blog-encrypt@$VERSION" version'));
+    for (const value of ['true', 'false']) assert.ok(steps[skip].run.includes(`"skip=${value}" >> "$GITHUB_OUTPUT"`));
+    const install = steps.findIndex(s => s.run?.includes('npm ci'));
+    assert.ok(install > 2 && install < skip);
+    assert.match(steps[install].run, /if \[ -f package-lock\.json \]; then\s+npm ci\b[^\n]*\nelse\s+npm install\b/);
+    const downstream = steps.slice(skip + 1);
+    assert.deepEqual(downstream.map(s => s.if), Array(4).fill(`steps.${steps[skip].id}.outputs.skip != 'true'`));
+    assert.equal(downstream[0].run, 'npm test');
+    assert.match(downstream[1].run, /npm pack --dry-run --json > pack\.json\s+node build\/verify-pack\.js pack\.json/);
+    assert.ok(downstream[2].run.includes("pkg.name = '@d0n9x1n/hexo-blog-encrypt'"));
+    assert.equal(downstream[3].run, 'npm publish --provenance --access public');
+    const token = '${{ secrets.GITHUB_TOKEN }}';
+    assert.equal(steps[skip].env.NODE_AUTH_TOKEN, token);
+    assert.equal(downstream[3].env.NODE_AUTH_TOKEN, token);
+    assert.equal((JSON.stringify(w).match(/secrets\./g) || []).length, 2);
+
+    const canonical = workflow('release.yml').jobs.publish.steps;
+    const demo = canonical.findIndex(s => s.run?.includes('demo/package.json'));
+    const tests = canonical.findIndex(s => s.run === 'npm test');
+    const pack = canonical.findIndex(s => s.run?.includes('node build/verify-pack.js'));
+    const publish = canonical.findIndex(s => s.run === 'npm publish --provenance --access public');
+    assert.ok(demo >= 0 && demo < tests && tests < pack && pack < publish);
+    for (const i of [demo, tests, pack, publish]) unconditional(canonical[i]);
+    assert.doesNotMatch(JSON.stringify(workflow('release.yml')), /secrets\.|NODE_AUTH_TOKEN/);
+  });
+
+  test('no workflow interpolates an Actions expression into a shell program', () => {
+    for (const name of workflowFiles) {
+      for (const job of Object.values(workflow(name).jobs)) {
+        for (const step of job.steps || []) assert.ok(!step.run?.includes('${{'), `${name}: ${step.name}`);
+      }
+    }
+  });
+
+  test('CI matrix values and demo freshness cross the shell boundary via quoted environment variables', () => {
+    const jobs = workflow('test.yml').jobs;
+    const server = jobs['lint-and-server'];
+    assert.deepEqual(server.strategy.matrix.node, ['18', '20', '22', '24', '26']);
+    assert.deepEqual(jobs.e2e.strategy.matrix.browser, ['chromium', 'firefox', 'webkit']);
+    for (const { steps } of [server, jobs.e2e]) {
+      const fixture = steps.find(s => s.run?.includes('npm pkg set'));
+      assert.equal(fixture.env?.HEXO, '${{ matrix.hexo }}');
+      assert.ok(fixture.run.includes('"dependencies.hexo=^$HEXO"'));
+    }
+    const browsers = jobs.e2e.steps.filter(s => s.run?.includes('npx playwright'));
+    assert.equal(browsers.length, 2);
+    for (const step of browsers) {
+      assert.equal(step.env.BROWSER, '${{ matrix.browser }}');
+      assert.ok(step.run.includes('"$BROWSER"'));
+    }
+    assert.equal(browsers[1].env.SHARD, '${{ matrix.shard }}');
+    assert.ok(browsers[1].run.includes('"$SHARD/2"'));
+    assert.ok(jobs['release-tooling'].steps.some(s => s.run === 'bash scripts/test-resolve-gh-pkg-ref.sh' && !s.if));
+
+    const demo = workflow('deploy-demo.yml').jobs;
+    const fresh = demo.build.steps.findIndex(s => s.id === 'freshness');
+    const check = demo.build.steps[fresh];
+    assert.equal(check.env?.HEAD_SHA, '${{ github.event.workflow_run.head_sha }}');
+    assert.equal(check.if, "github.event_name == 'workflow_run'");
+    assert.ok(check.run.includes('[ "$REMOTE_SHA" != "$HEAD_SHA" ]'));
+    for (const step of demo.build.steps.slice(fresh + 1)) assert.equal(step.if, "steps.freshness.outputs.stale != 'true'");
+    assert.equal(demo.deploy.if, "needs.build.outputs.stale != 'true'");
+  });
+
   test('weekly root updates cover npm and GitHub Actions', () => {
     const config = load(source('.github', 'dependabot.yml'));
     assert.equal(config.version, 2);

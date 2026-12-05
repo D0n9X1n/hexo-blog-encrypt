@@ -16,7 +16,7 @@
 #                        applies the same gates before publishing
 #   - workflow_dispatch: manual backfill for an already-pushed tag
 #                        (e.g. `gh workflow run publish-gh-packages.yml \
-#                                  --ref master -f tag=v4.0.0`)
+#                                  --ref v4.2.0 -f tag=v4.2.0`)
 #
 # Auth:
 #   GITHUB_TOKEN provided automatically by Actions, scoped via the
@@ -44,7 +44,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Git tag to publish (e.g. v4.0.0). Defaults to current ref.'
+        description: 'Release tag (must match the selected tag ref). Defaults to the event tag.'
         required: false
         default: ''
 
@@ -65,24 +65,38 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Resolve ref + version
-        id: ref
+      # No checkout or repository commands until the event itself is a release tag.
+      - name: Require a matching tag event
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_REF: ${{ github.ref }}
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            REF="${{ inputs.tag }}"
-          else
-            REF="${{ github.ref }}"
+          set -euo pipefail
+          export LC_ALL=C
+          tag="${INPUT_TAG:-${EVENT_REF#refs/tags/}}"
+          if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ || "$EVENT_REF" != "refs/tags/$tag" ]]; then
+            echo 'Expected a release tag matching the event ref.' >&2
+            exit 1
           fi
-          VERSION="${REF#refs/tags/}"
-          VERSION="${VERSION#v}"
-          echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Publishing ref=$REF version=$VERSION"
 
-      - name: Checkout ${{ steps.ref.outputs.ref }}
+      - name: Checkout event commit and tags
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ steps.ref.outputs.ref }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Verify tag, checkout and package version
+        id: ref
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version="$(bash scripts/resolve-gh-pkg-ref.sh)"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js 24 (GitHub Packages registry, scope @d0n9x1n)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -107,20 +121,13 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      - name: Verify package.json version matches tag
-        run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
-          if [ "$PKG_VERSION" != "${{ steps.ref.outputs.version }}" ]; then
-            echo "::error::package.json version ($PKG_VERSION) does not match tag (${{ steps.ref.outputs.version }})"
-            exit 1
-          fi
-
       - name: Skip if @d0n9x1n/hexo-blog-encrypt@${{ steps.ref.outputs.version }} already exists
         id: skip
         env:
+          VERSION: ${{ steps.ref.outputs.version }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if npm view "@d0n9x1n/hexo-blog-encrypt@${{ steps.ref.outputs.version }}" version > /dev/null 2>&1; then
+          if npm view "@d0n9x1n/hexo-blog-encrypt@$VERSION" version > /dev/null 2>&1; then
             echo "Already published to GitHub Packages; skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
