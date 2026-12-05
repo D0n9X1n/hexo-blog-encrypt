@@ -116,19 +116,16 @@
   color: var(--hbe-ink);
 }
 
-.hbe-graphic {
+/* Copied pre-4.2 templates have no moving track or second label face.
+ * Keep the ordinary labelled field and fit its direct SVG inside that row. */
+.hbe-input > .hbe-graphic {
   position: absolute;
   grid-area: field;
-  inset: auto 0 0;
+  inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
   color: var(--hbe-rule);
-  overflow: hidden;
-}
-
-.hbe-graphic-wave {
-  height: .65rem;
+  pointer-events: none;
 }
 
 .hbe-graphic path {
@@ -259,93 +256,189 @@
   transform: rotate(-45deg);
 }
 
-:is(.hbe-input-default, .hbe-input-up)::before {
-  content: '';
-  grid-area: field;
+/* Classic prompts keep the published 80% measure. Equal intrinsic rows
+ * reserve room for either position of the label, even when translated text
+ * wraps. Only the decorative track clips, never the field's focus ring. */
+.hbe-container:has(.hbe-classic) {
+  max-inline-size: none;
+  padding: 1.5rem 0;
+}
+
+.hbe-input.hbe-classic {
+  /* Field and SVG proportions are in the original scene's 150% type scale.
+   * Keep the actual controls at the reader's rem size and allow text zoom. */
+  font-size: 150%;
+  --scene-field: 2.38em;
+  --caption-gap: .5rem;
+  --idle-top: calc(50% + var(--caption-gap));
+  --idle-center: 50%;
+  inline-size: 80%;
+  grid-template: 'label' minmax(0, 1fr) 'field' minmax(max(2.875rem, var(--scene-field)), 1fr) / minmax(0, 1fr);
+  row-gap: var(--caption-gap);
+  margin-block: 1rem .25rem;
+}
+
+.hbe-classic:is(.hbe-input-default, .hbe-input-shrink, .hbe-input-xray) {
+  --idle-top: calc(-50% - var(--caption-gap));
+  --idle-center: -50%;
+  grid-template-areas: 'field' 'label';
+  grid-template-rows: minmax(max(2.875rem, var(--scene-field)), 1fr) minmax(0, 1fr);
+}
+
+.hbe-classic:is(.hbe-input-blink, .hbe-input-flip) { --scene-field: 3.17em; }
+.hbe-classic.hbe-input-surge { --scene-field: 2.917em; }
+.hbe-classic.hbe-input-up { --scene-field: 2.08em; }
+.hbe-classic.hbe-input-wave { --scene-field: 2.65em; }
+.hbe-classic.hbe-input-xray { --scene-field: 2.14em; }
+
+.hbe-classic input { block-size: 100%; }
+.hbe-classic .hbe-input-label {
+  position: relative;
+  top: var(--idle-top);
+  transform: translateY(var(--idle-center));
+  align-self: end;
+  z-index: 2;
+  margin: 0;
+  line-height: 1.3;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: top .25s ease-in-out, transform .25s ease-in-out;
+}
+
+.hbe-classic:is(.hbe-input-default, .hbe-input-shrink, .hbe-input-xray) label { align-self: start; }
+.hbe-classic:dir(rtl) label { transform-origin: right center; }
+:where(.hbe-classic:has(.hbe-roll)).hbe-input-blink:is(:focus-within, .hbe-input--filled) label,
+:where(.hbe-classic).hbe-input-flip:is(:focus-within, .hbe-input--filled) label { transform: none; }
+.hbe-classic:is(:focus-within, .hbe-input--filled) label { top: 0; }
+.hbe-classic .hbe-input-label-content { display: block; }
+
+.hbe-classic .hbe-input-label:has(.hbe-roll) {
+  display: grid;
+  overflow: hidden;
+  padding-inline: .75em;
+}
+
+.hbe-roll,
+.hbe-input-label:has(.hbe-roll) .hbe-input-label-content { grid-area: 1 / 1; }
+.hbe-roll {
+  position: relative;
+  top: -100%;
+  font-weight: 800;
+  color: var(--hbe-accent);
+}
+
+.hbe-input-label-flip .hbe-roll,
+:where(.hbe-classic) .hbe-input-label-content-flip,
+.hbe-input-label-surge .hbe-roll,
+:where(.hbe-classic) .hbe-input-label-content-surge { transition: transform .25s ease-in-out; }
+
+:where(.hbe-classic) .hbe-input-field-flip {
   background: var(--hbe-well);
-  transform: scaleY(.04);
-  transform-origin: top;
-  transition: transform .21s ease-out;
+  border: 2px solid transparent;
+  transition: background-color .25s, border-color .25s;
+}
+
+:where(.hbe-classic).hbe-input-flip:is(:focus-within, .hbe-input--filled) input { background: transparent; }
+:where(.hbe-classic:has(.hbe-roll)).hbe-input-flip:is(:focus-within, .hbe-input--filled) :is(.hbe-roll, .hbe-input-label-content) { transform: translateY(100%); }
+
+:where(.hbe-classic) .hbe-input-field-blink { border-width: 2px; }
+:where(.hbe-classic) .hbe-input-label-content-blink { font-weight: 400; }
+.hbe-input-label-blink .hbe-roll { top: -200%; }
+:where(.hbe-classic:has(.hbe-roll)).hbe-input-blink:is(:focus-within, .hbe-input--filled) label { animation: hbe-blink-window .25s both; }
+:where(.hbe-classic:has(.hbe-roll)).hbe-input-blink:is(:focus-within, .hbe-input--filled) :is(.hbe-roll, .hbe-input-label-content) { animation: hbe-blink-roll .25s ease-in both; }
+
+@keyframes hbe-blink-window {
+  0%, 70% { top: var(--idle-top); transform: translateY(var(--idle-center)); }
+  71%, 100% { top: 0; transform: none; }
+}
+
+@keyframes hbe-blink-roll {
+  from { transform: none; }
+  70%, 71% { transform: translateY(125%); opacity: 0; animation-timing-function: ease-out; }
+  to { transform: translateY(200%); }
+}
+
+.hbe-track {
+  position: relative;
+  grid-area: field;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.hbe-input-up::before {
-  transform-origin: bottom;
+.hbe-input-default .hbe-track::before,
+.hbe-input-up .hbe-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--hbe-ink);
+  transform: translateY(-100%);
+  transition: transform .2s cubic-bezier(0, .25, .5, 1);
 }
 
-:is(.hbe-input-default, .hbe-input-up):is(:focus-within, .hbe-input--filled)::before {
-  transform: scaleY(1);
+.hbe-input-up .hbe-track::before {
+  border-top: 4px solid var(--hbe-rule);
+  background: var(--hbe-well);
+  transform: translateY(calc(100% - 3px));
+  transition: transform .4s .05s cubic-bezier(.7, 0, .3, 1);
 }
 
-.hbe-input-up:is(:focus-within, .hbe-input--filled) label {
-  transform: translateY(-.14em);
+.hbe-classic:is(:focus-within, .hbe-input--filled) .hbe-track::before { transform: none; }
+:where(.hbe-classic).hbe-input-up .hbe-input-label { transition-duration: .4s; }
+:where(.hbe-classic).hbe-input-up:is(:focus-within, .hbe-input--filled) label { transform: scale(.81); }
+:where(.hbe-classic).hbe-input-default:is(:focus-within, .hbe-input--filled) label { transform: scale(.65); }
+:where(.hbe-classic:has(.hbe-track)).hbe-input-default:is(:focus-within, .hbe-input--filled) .hbe-input-field { color: var(--hbe-surface); }
+
+:where(.hbe-classic).hbe-input-shrink::after {
+  content: '';
+  grid-area: field;
+  align-self: end;
+  height: 7px;
+  background: var(--hbe-rule);
+  transform-origin: center bottom;
+  transition: transform .3s, background-color .3s;
+  pointer-events: none;
 }
 
-.hbe-input-blink:is(:focus-within, .hbe-input--filled) label {
-  animation: hbe-blink .2s steps(2, end);
+.hbe-classic :is(.hbe-input-field-shrink, .hbe-input-field-up) { border: 0; }
+:where(.hbe-classic).hbe-input-shrink:is(:focus-within, .hbe-input--filled)::after { transform: scaleY(.25); background: var(--hbe-accent); }
+:where(.hbe-classic).hbe-input-shrink:is(:focus-within, .hbe-input--filled) label { transform: scale(.655); }
+
+:where(.hbe-classic) :is(.hbe-input-field-wave, .hbe-input-field-surge, .hbe-input-field-xray) { border: 0; }
+.hbe-track .hbe-graphic {
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--hbe-rule);
+  width: 300%;
+  max-width: none;
+  height: 100%;
+  transition: transform .7s cubic-bezier(0, .25, .5, 1), color .7s;
 }
 
-@keyframes hbe-blink {
-  50% {
-    transform: translateY(-.14em);
-  }
+/* Only the middle 43/60 of the surge viewBox is filled. Keep its normal
+ * overscan, but grow it with the field when a translated caption wraps.
+ * 9/43 above and 8/43 below put even the straight ends behind every line. */
+.hbe-input-surge .hbe-track {
+  position: absolute;
+  inset: min(-.9375em, -20.94%) 0 min(-.645em, -18.61%);
+}
+.hbe-input-wave .hbe-track { margin-block-start: -1em; }
+.hbe-input-xray .hbe-track { margin-block: -.61em -.525em; }
+
+.hbe-classic:is(:focus-within, .hbe-input--filled) .hbe-graphic {
+  transform: translateX(-66.6%);
+  color: var(--hbe-accent);
 }
 
-.hbe-input-flip:is(:focus-within, .hbe-input--filled) label {
-  animation: hbe-flip .23s ease-out;
-}
-
-@keyframes hbe-flip {
-  from {
-    transform: rotateX(-30deg);
-  }
-  to {
-    transform: none;
-  }
-}
-
-.hbe-input-field-shrink {
-  border-block-end-width: 5px;
-}
-
-.hbe-input-shrink label {
-  transform-origin: left center;
-}
-
-.hbe-input-shrink:dir(rtl) label {
-  transform-origin: right center;
-}
-
-.hbe-input-shrink:is(:focus-within, .hbe-input--filled) input {
-  border-block-end-width: 2px;
-}
-
-.hbe-input-shrink:is(:focus-within, .hbe-input--filled) label {
-  transform: scale(.94);
-}
-
-:is(.hbe-input-field-wave, .hbe-input-field-surge, .hbe-input-field-xray) {
-  border: 0;
-}
-
-.hbe-graphic-surge path {
-  fill: var(--hbe-well);
-  stroke-width: 1.3;
-}
-
-.hbe-input:is(:focus-within, .hbe-input--filled) path {
-  stroke: var(--hbe-accent);
-  animation: hbe-pass .32s ease-out;
-}
-
-@keyframes hbe-pass {
-  from {
-    transform: scaleX(1.55) translateX(-8%);
-  }
-  to {
-    transform: none;
-  }
-}
+.hbe-track .hbe-graphic-surge path { fill: var(--hbe-ink); stroke: none; }
+.hbe-classic:has(.hbe-track) .hbe-input-field-surge { color: var(--hbe-surface); }
+:where(.hbe-classic:has(.hbe-track)).hbe-input-surge .hbe-input-label { margin-inline-end: 1em; color: var(--hbe-surface); transform: translate(1em, var(--idle-center)); }
+:where(.hbe-classic).hbe-input-surge:dir(rtl) .hbe-input-label { transform: translate(-1em, var(--idle-center)); }
+:where(.hbe-classic).hbe-input-surge:is(:focus-within, .hbe-input--filled) .hbe-input-label { transform: none; }
+.hbe-input-label-surge .hbe-roll { top: 100%; }
+:where(.hbe-classic:has(.hbe-roll)).hbe-input-surge:is(:focus-within, .hbe-input--filled) :is(.hbe-roll, .hbe-input-label-content) { transform: translateY(-100%); }
+:where(.hbe-classic).hbe-input-surge:is(:focus-within, .hbe-input--filled) :is(label, .hbe-roll, .hbe-input-label-content) { transition-delay: .15s; }
+:where(.hbe-classic).hbe-input-wave:is(:focus-within, .hbe-input--filled) label { transform: scale(.75); }
+:where(.hbe-classic).hbe-input-xray:is(:focus-within, .hbe-input--filled) label { transform: scale(.85); }
 
 .hbe-input:is(:focus-within, .hbe-input--filled) input:not(:disabled) {
   border-color: var(--hbe-accent);
@@ -384,13 +477,15 @@
   }
 }
 
+.hbe-classic:is(.hbe-input-default, .hbe-input-surge):has(.hbe-track) { --hbe-busy-ink: var(--hbe-surface); }
+
 form.hbe-form[aria-busy="true"] .hbe-input-field {
   outline: 3px double var(--hbe-accent);
   outline-offset: 3px;
   cursor: progress;
   opacity: 1;
-  color: var(--hbe-ink);
-  -webkit-text-fill-color: var(--hbe-ink);
+  color: var(--hbe-busy-ink, var(--hbe-ink));
+  -webkit-text-fill-color: var(--hbe-busy-ink, var(--hbe-ink));
 }
 
 .hbe-form:not([aria-busy="true"]) .hbe-input-field:disabled {
@@ -408,7 +503,9 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
   border-block-end: 2px dashed var(--hbe-rule);
 }
 
-.hbe-form:not([aria-busy="true"]) .hbe-input-field:disabled ~ .hbe-graphic {
+.hbe-form:not([aria-busy="true"]) :where(.hbe-classic) .hbe-input-field-surge:disabled + label { color: var(--hbe-ink); }
+
+.hbe-form:not([aria-busy="true"]) .hbe-input-field:disabled ~ :is(.hbe-track, .hbe-graphic) {
   visibility: hidden;
 }
 
@@ -439,16 +536,14 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hbe-input:is(:focus-within, .hbe-input--filled) :is(label, path) {
-    animation: none;
-    transform: none;
-  }
-
-  .hbe-input::before,
-  .hbe-input label,
-  .hbe-graphic path {
+  .hbe-container .hbe-input *,
+  .hbe-container .hbe-input ::before,
+  .hbe-container .hbe-input::after {
     transition: none;
   }
+
+  :where(.hbe-classic:has(.hbe-roll)).hbe-input-blink:is(:focus-within, .hbe-input--filled) :is(label, .hbe-roll, .hbe-input-label-content) { animation: none; }
+  :where(.hbe-classic:has(.hbe-roll)).hbe-input-blink:is(:focus-within, .hbe-input--filled) :is(.hbe-roll, .hbe-input-label-content) { transform: translateY(200%); }
 
   .hbe-button[aria-busy="true"]::after {
     animation: none;
@@ -474,6 +569,9 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
     border: 1px solid FieldText;
   }
 
+  /* No band is painted in forced colors: use the field's own ink. */
+  .hbe-classic.hbe-input-surge .hbe-input-label { color: FieldText; }
+
   .hbe-container .hbe-input-field:focus-visible,
   .hbe-forget :focus-visible,
   .hbe-button:focus-visible {
@@ -488,8 +586,8 @@ form.hbe-form[aria-busy="true"] .hbe-input-field {
   }
 
   .hbe-graphic,
-  .hbe-input-default::before,
-  .hbe-input-up::before {
+  .hbe-track,
+  .hbe-classic.hbe-input-shrink::after {
     display: none;
   }
 

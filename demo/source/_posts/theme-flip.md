@@ -17,7 +17,7 @@ This is the public preview text for the **flip** theme. The encrypted body is be
 
 The password for this post is `hello`.
 
-The `flip` theme tilts the password label when you focus the field.
+The `flip` label rolls up out of the field as the solid fill gives way to an outline. The bold caption stays above the typed password.
 
 > The secret phrase is **the eagle has landed**.
 

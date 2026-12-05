@@ -17,7 +17,7 @@ This is the public preview text for the **wave** theme. The encrypted body is be
 
 The password for this post is `hello`.
 
-The `wave` theme draws a wave under the password field that moves on focus.
+The `wave` underline sweeps left as the label floats up. The smaller caption stays above the password after focus moves away.
 
 > The secret phrase is **the eagle has landed**.
 

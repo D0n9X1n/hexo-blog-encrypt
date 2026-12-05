@@ -273,7 +273,8 @@ posts in my theme"* or run `/hexo-encrypt-toc`. Details:
 ### Encryption themes
 
 Pick a theme per post with `theme:` in front matter, or for the whole site in
-`_config.yml`. Preview each one:
+`_config.yml`. The eight classic names keep their original focus and filled
+interactions; `minimal`, `card` and `terminal` are additional choices. Preview each one:
 
 [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) ·
 [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) ·

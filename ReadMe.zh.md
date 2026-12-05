@@ -263,7 +263,7 @@ curl -fsSL https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/sk
 ### 加密主题
 
 通过文章信息头的 `theme:` 为单篇文章选择主题, 或在 `_config.yml` 中为全站设置.
-在线预览:
+八个经典主题沿用原来的名称，并保留获得焦点和已填写时的交互效果；另可选择 `minimal`、`card` 和 `terminal`。在线预览:
 
 [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) ·
 [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) ·

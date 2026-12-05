@@ -481,7 +481,7 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
     }
     for (const slot of [
       '<form id="hbeForm" class="hbe hbe-form">',
-      `class="hbe hbe-input hbe-input-${name}"`,
+      `class="hbe hbe-input hbe-input-${name}${['minimal', 'card', 'terminal'].includes(name) ? '' : ' hbe-classic'}"`,
       `class="hbe hbe-input-field hbe-input-field-${name}" type="password" id="hbePass"`,
       `<label class="hbe hbe-input-label hbe-input-label-${name}" for="hbePass">`,
       `<span class="hbe hbe-input-label-content hbe-input-label-content-${name}">{{hbeMessage}}</span>`,
@@ -495,7 +495,7 @@ test('SP4: eleven shipped theme wrapper contracts', () => {
     const svgs = h.match(/<svg\b[^>]*>/g) || [];
     assert.equal(svgs.length, Number(['wave', 'surge', 'xray'].includes(name)));
     for (const tag of svgs) {
-      assert.match(tag, /\bwidth="100%"/);
+      assert.match(tag, /\bwidth="300%"/);
       assert.match(tag, /viewBox="0 0 1200 60"/);
       assert.match(tag, /aria-hidden="true"/);
       assert.match(tag, /focusable="false"/);
@@ -517,6 +517,7 @@ for (const n of THEME_NAMES) {
     assert.ok(!parts[0].includes('the eagle has landed'));
     assert.match(parts[1], /the eagle has landed/);
     assert.doesNotMatch(md, /PBKDF2|\bv4\b|250[ ,_]000|animates the unlock|reveals the content with|blinking-cursor/i);
+    if (n === 'blink' || n === 'flip') assert.doesNotMatch(md, /stepped lift|tilts the password label/i);
     if (n === 'default') documents(md, 'scrypt', 'HKDF', 'AES-256-GCM');
   });
 }

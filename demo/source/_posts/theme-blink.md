@@ -17,7 +17,7 @@ This is the public preview text for the **blink** theme. The encrypted body is b
 
 The password for this post is `hello`.
 
-The `blink` theme gives the password label a short, stepped lift on focus.
+The `blink` label briefly disappears inside the field, then reappears in bold above it. It stays there while the password field has a value.
 
 > The secret phrase is **the eagle has landed**.
 
