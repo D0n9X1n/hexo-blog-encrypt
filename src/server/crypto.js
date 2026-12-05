@@ -2,8 +2,10 @@
 
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
+const { frameLength, checkKdf } = require('./format');
 
 const pbkdf2 = promisify(crypto.pbkdf2);
+const scryptAsync = promisify(crypto.scrypt);
 
 const DEFAULT_ITERATIONS = 250000;
 const SALT_BYTES = 32;
@@ -12,6 +14,29 @@ const KEY_BYTES = 32;
 const TAG_BYTES = 16;
 const HASH = 'sha256';
 const CIPHER = 'aes-256-gcm';
+
+function makeFrame(text) {
+  const n = Buffer.byteLength(text, 'utf8');
+  const frame = Buffer.alloc(frameLength(n));
+  frame.writeUInt32BE(n, 0);
+  frame.write(text, 4, n, 'utf8');
+  return frame;
+}
+
+async function deriveIKM(password, salt, kdf) {
+  checkKdf(kdf);
+  const pw = Buffer.from(String(password), 'utf8');
+  try {
+    if (kdf.algorithm !== 'scrypt') {
+      return await pbkdf2(pw, salt, kdf.iterations, KEY_BYTES, kdf.algorithm.slice(7));
+    }
+    const { N, r, p } = kdf;
+    const maxmem = Math.max(32 * 2 ** 20, 256 * r * (N + p + 2));
+    return await scryptAsync(pw, salt, KEY_BYTES, { N, r, p, maxmem });
+  } finally {
+    pw.fill(0);
+  }
+}
 
 function deriveKey(password, salt, iterations) {
   const passwordBuf = typeof password === 'string'
@@ -70,6 +95,8 @@ async function decrypt(salt, nonce, ciphertext, password, opts) {
 }
 
 module.exports = {
+  makeFrame,
+  deriveIKM,
   encrypt,
   decrypt,
   DEFAULT_ITERATIONS,
