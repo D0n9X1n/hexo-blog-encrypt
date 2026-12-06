@@ -705,3 +705,13 @@ test('FAQ explains format 4 and format 5 with a version table and a check comman
     assert.doesNotMatch(section, /v4\.2 and later|v4\.2 及以后|always writes the newest|总会.*最新格式/i);
   });
 });
+
+test('demo gallery page links every theme demo and stays public', () => {
+  const md = read(path.join(repoRoot, 'demo/source/themes/index.md'));
+  assert.match(md.split('\n---\n', 1)[0], /^permalink: demo\/themes\/$/m, 'publish at the gallery URL linked from the READMEs');
+  assert.doesNotMatch(md, /^(password|encrypt):/m);
+  assert.doesNotMatch(md, /the eagle has landed/);
+  const entries = [...md.matchAll(/^\| \[`([a-z-]+)`\]\(\/hexo-blog-encrypt\/demo\/theme\/([a-z-]+)\/\)/gm)];
+  assert.deepEqual(entries.map(([, label, target]) => [label, target]), THEME_NAMES.map(n => [n, n]));
+  assert.ok(md.includes('hello'));
+});

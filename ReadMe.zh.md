@@ -55,7 +55,7 @@ password: { env: POST_PASSWORD }
 | --- | --- |
 | [![Wave 主题：密码框获得焦点时，一道弧形下划线从右向左滑过](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/wave.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [![Terminal 主题：深色密码框搭配等宽文字和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
-例如，在文章顶部加上 `theme: wave` 即可更换密码框样式。所有主题的解锁方式都相同。
+例如，在文章顶部加上 `theme: wave` 即可更换密码框样式。所有主题的解锁方式都相同。[体验主题展示页](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/)（密码：`hello`）。
 
 [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
 

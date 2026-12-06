@@ -45,9 +45,33 @@ function checkReference(doc, selector, attr, expected) {
   assert.equal(tag.getAttribute('integrity'), expected.integrity, `SHA-384 mismatch: ${expected.url}`);
 }
 
+function checkGallery(root) {
+  const page = 'demo/themes/';
+  const file = path.join(root, page, 'index.html');
+  assert.ok(fs.existsSync(file), 'Theme gallery missing: demo/themes/index.html');
+  const { window } = new JSDOM(fs.readFileSync(file, 'utf8'), { url: origin + prefix + page });
+  try {
+    // Landscape's sidebar can link the same demos. Verify the rows readers actually choose from.
+    const tables = window.document.querySelectorAll('.article-entry table');
+    assert.equal(tables.length, 1, 'Expected one theme gallery table');
+    const rows = [...tables[0].tBodies].flatMap(body => [...body.rows]);
+    assert.equal(rows.length, themes.length, 'Unexpected theme gallery row count');
+    for (const [i, theme] of themes.entries()) {
+      const links = rows[i].cells[0]?.querySelectorAll('a') || [];
+      const url = `${prefix}demo/theme/${theme}/`;
+      assert.equal(links.length, 1, `Expected one gallery link for ${theme}`);
+      assert.deepEqual([links[0].textContent.trim(), links[0].getAttribute('href'), links[0].href],
+        [theme, url, origin + url], `Incorrect theme gallery entry for ${theme}`);
+    }
+  } finally {
+    window.close();
+  }
+}
+
 async function verifyDemo(root) {
   assert.ok(fs.statSync(path.join(root, 'index.html')).isFile(), 'demo index missing');
   checkForLeaks(root);
+  checkGallery(root);
   const css = asset(root, 'css', /^hbe\.[0-9a-f]{10}\.css$/);
   const js = asset(root, 'lib', /^hbe\.[0-9a-f]{10}\.js$/);
   for (const theme of themes) {

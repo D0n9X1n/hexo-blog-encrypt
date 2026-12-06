@@ -6,7 +6,7 @@ The plugin ships 11 password prompts. They share a decryptor, form and error han
 
 ## Gallery (live demo)
 
-Each link opens a demo post. The password is `hello`. Some prompts move the label when you type; with reduced motion, their state changes without animation.
+Each link opens a demo post. Browse the [theme gallery](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/) to see the list on the demo site. The password is `hello`. Some prompts move the label when you type; with reduced motion, their state changes without animation.
 
 | Theme | Demo |
 |---|---|
