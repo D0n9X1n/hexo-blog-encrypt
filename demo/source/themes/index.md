@@ -6,7 +6,7 @@ date: 2024-01-14 00:00:00
 
 Every built-in password prompt, in one list. Open a theme to try it; the password is `hello`. All themes use the same encryption; only the look changes.
 
-Set one per post with `theme: <name>`, or for the whole site under `encrypt:` in `_config.yml`.
+For example, use `theme: terminal` in a post, or for the whole site under `encrypt:` in `_config.yml`.
 
 | Theme | Look |
 | --- | --- |

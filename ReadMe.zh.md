@@ -16,9 +16,9 @@
 
 在静态 Hexo 博客上发布文章，用密码分享正文。Hexo 在构建时加密，读者在浏览器中解锁。无需注册账号，也不需要解密服务器。
 
-**[体验一篇加密文章](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/)**（演示密码：`hello`） · [入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN) · [English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md)
+**[体验一篇加密文章](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)**（演示密码：`hello`） · [入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN) · [English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md)
 
-[![左侧为 Card 主题的密码框，右侧为输入正确密码后显示的文章摘录](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/unlock.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/)
+[![Terminal 主题：深色密码框、等宽标签和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 ## 给第一篇文章加密
 
@@ -33,7 +33,7 @@ npm install --save hexo-blog-encrypt
 ```yaml
 ---
 title: 旅行手记
-theme: wave
+theme: terminal
 password: "your-own-long-passphrase"
 abstract: 这次旅行的记录。想读正文，可以向我索取密码。
 ---
@@ -51,11 +51,7 @@ password: { env: POST_PASSWORD }
 
 ## 选择喜欢的样式
 
-| [Wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [Terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
-| --- | --- |
-| [![Wave 主题：密码框获得焦点时，一道弧形下划线从右向左滑过](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/wave.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [![Terminal 主题：深色密码框搭配等宽文字和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
-
-例如，在文章顶部加上 `theme: wave` 即可更换密码框样式。所有主题的解锁方式都相同。[体验主题展示页](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/)（密码：`hello`）。
+将 `theme:` 设为下列任一名称即可。[体验主题展示页](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/)（密码：`hello`）。
 
 [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
 

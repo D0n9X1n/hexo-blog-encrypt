@@ -518,23 +518,21 @@ test('SonicTerm-style sidebar and both Home pages share three ordered topic grou
   });
 });
 
-test('both README entry points show real linked screenshots and put installation before the reference', () => {
-  const prefix = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/';
+test('both quick starts feature only the terminal screenshot and demo', () => {
+  const image = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp';
+  const demo = 'https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/';
   for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
     const body = read(path.join(repoRoot, name));
     const screenshots = [...body.matchAll(/\[!\[([^\]]+)\]\(([^)]+\.webp)\)\]\(([^)]+)\)/g)];
-    assert.deepEqual(screenshots.map(([, , url]) => url), ['unlock', 'wave', 'terminal'].map(s => prefix + s + '.webp'));
-    assert.deepEqual(screenshots.map(([, , , target]) => target), ['card', 'wave', 'terminal'].map(s => `https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/${s}/`));
-    assert.ok(screenshots.every(([, alt]) => alt.trim().length > 8), name);
-    for (const [, , url] of screenshots) {
-      const image = fs.readFileSync(path.join(repoRoot, 'assets/readme', path.basename(url)));
-      assert.equal(image.toString('ascii', 0, 4), 'RIFF');
-      assert.equal(image.toString('ascii', 8, 12), 'WEBP');
-    }
-    const install = body.indexOf('npm install');
-    assert.ok(install > 0 && install < body.indexOf(name === 'ReadMe.md' ? '## Before you deploy' : '## 部署前检查'), name);
-    assert.ok(screenshots[0].index < install, name);
+    assert.deepEqual(screenshots.map(([, , src, href]) => [src, href]), [[image, demo]], name);
+    assert.ok(screenshots[0][1].trim().length > 8, name);
+    assert.ok(body.indexOf(demo) < screenshots[0].index && screenshots[0].index < body.indexOf('npm install'), name);
+    assert.match(body, /^theme: terminal$/m);
+    assert.ok(body.indexOf('npm install') < body.indexOf(name === 'ReadMe.md' ? '## Before you deploy' : '## 部署前检查'), name);
   }
+  const bytes = fs.readFileSync(path.join(repoRoot, 'assets/readme/terminal.webp'));
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
 });
 
 test('wiki publication describes the unpaired bilingual navigation mirror', () => {
@@ -644,7 +642,7 @@ test('both READMEs list shipped themes together and link to the reference pages'
     const line = body.split('\n').find(l => l.includes('/demo/theme/default/') && l.includes('/demo/theme/xray/'));
     assert.deepEqual([...(line || '').matchAll(/\/demo\/theme\/([a-z-]+)\//g)].map(m => m[1]), THEME_NAMES);
     documents(body, ...GALLERY, POLICY, ...['Security-Model', 'Configuration-Reference', 'Troubleshooting'].map(p => `wiki/${p}${suffix})`));
-    assert.doesNotMatch(body, /<details>|\*\*(?:Classic|Modern|经典|现代)[:：]|HKDF|IndexedDB|toc\(post\.origin/);
+    assert.doesNotMatch(body, /<details>|\*\*(?:Classic|Legacy|Modern|经典|旧版|现代)[:：]|HKDF|IndexedDB|toc\(post\.origin/);
   }
 });
 
