@@ -49,6 +49,25 @@ First check HTTPS (or localhost): Web Crypto needs a secure context. See [Browse
 
 Check for a stale service worker, a missing hashed asset or a CDN rewriting the bytes. See [Troubleshooting](Troubleshooting).
 
+## What are format 4 and format 5?
+
+The number tells the browser how the encrypted body is stored in a generated page. It is not the plugin version. The plugin chooses the format; you never set it in a post.
+
+| Plugin that built the page (examples) | Format | Can the v4.2.1 reader unlock it? |
+| --- | --- | --- |
+| v4.0.x or v4.1.0 | 4 | Yes, with the original password |
+| v4.2.0 or v4.2.1 | 5 | Yes |
+| v3.x | No numbered format marker | No; rebuild from the original Markdown with the newer plugin |
+
+For example, look inside a generated post (substitute its actual file path):
+
+```sh
+grep -o 'data-hbe-format="[0-9]*"' public/my-post/index.html
+# data-hbe-format="5"
+```
+
+That result means format 5, not a particular release: both v4.2.0 and v4.2.1 can produce it. After upgrading, run `npx hexo clean && npx hexo generate` and upload all of `public/`. A rebuild uses the installed plugin’s format; for example, v4.1.0 still writes format 4.
+
 ## Why is decrypting slow?
 
 Each password attempt pays for the KDF. The default `scrypt` uses `N=32768, r=8, p=3`. The PBKDF2 alternatives are `pbkdf2-sha256` (600000 iterations) and `pbkdf2-sha512` (220000). Measure on readers’ devices; reducing the cost also makes offline guessing cheaper. See [Security Model](Security-Model).

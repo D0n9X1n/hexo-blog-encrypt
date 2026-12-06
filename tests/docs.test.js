@@ -143,57 +143,13 @@ test('.github/PULL_REQUEST_TEMPLATE.md adds an `npm run test` checklist item', (
   );
 });
 
-test('Both READMEs document stableSalt clean-build autoSave semantics', () => {
-  const cases = [
-    {
-      readme: 'ReadMe.md',
-      required: [
-        /stableSalt/,
-        /Default:\s*false|default[^.\n]*(?:false|OFF|off)/i,
-        /autoSave/,
-        /non-extractable CryptoKey/i,
-        /HKDF base key/i,
-        /format 4[^.\n]*AES-GCM key/i,
-        /commitment mismatch/i,
-        /nonce[^.\n]*random|random[^.\n]*nonce/i,
-        /Cloudflare Pages/,
-        /Vercel/,
-        /Netlify/,
-        /GitHub Actions/,
-        /permalink[^.\n]*(?:changes|changed|change)|(?:changes|changed|change)[^.\n]*permalink/i,
-        /AES-GCM authentication fails[^.\n]*cache/i,
-      ],
-    },
-    {
-      readme: 'ReadMe.zh.md',
-      required: [
-        /stableSalt/,
-        /默认[:：]?\s*false|默认[^.\n]*(?:OFF|关闭|false)/i,
-        /autoSave/,
-        /不可导出的 CryptoKey/,
-        /HKDF 基础密钥/,
-        /格式 4[^。\n]*AES-GCM 密钥/,
-        /承诺值不匹配/,
-        /nonce[^.\n]*随机|随机[^.\n]*nonce/i,
-        /Cloudflare Pages/,
-        /Vercel/,
-        /Netlify/,
-        /GitHub Actions/,
-        /permalink[^.\n]*(?:改变|变化)|(?:改变|变化)[^.\n]*permalink/i,
-        /AES-GCM 认证失败[^.\n]*缓存/,
-      ],
-    },
-  ];
-
-  for (const { readme, required } of cases) {
-    const body = read(path.join(repoRoot, readme));
-    for (const re of required) {
-      assert.ok(
-        re.test(body),
-        `${readme} must document stableSalt/autoSave semantic matching ${re}`
-      );
-    }
-  }
+test('the security wiki documents saved keys and rebuilds in both languages', () => {
+  wikiPair('Security-Model', (body, zh) => {
+    documents(body, 'autoSave', 'stableSalt', 'IndexedDB', 'permalink', 'Cloudflare Pages', 'Vercel', 'Netlify', 'GitHub Actions',
+      ...(zh ? ['默认关闭', '不可导出的 CryptoKey', 'HKDF 基础密钥', '格式 4 保存 AES-GCM 密钥', 'permalink 改变', '随机 nonce', '承诺值不匹配或 GCM 认证失败时清除缓存']
+        : ['off by default', 'non-extractable CryptoKey', 'HKDF base key for format 5', 'AES-GCM key for format 4',
+          'Changing the permalink invalidates the cache', 'fresh random nonce', 'commitment mismatch or GCM authentication failure evicts the key']));
+  });
 });
 
 test('Both READMEs use only valid, this-repo badges (no stale legacy-fork pointers)', () => {
@@ -432,15 +388,8 @@ test('release guidance follows the automated GitHub Release job', () => {
   assert.match(body, /re-?run[^\n]*same (?:tagged )?commit|same (?:tagged )?commit[^\n]*re-?run/i);
 });
 
-test('both READMEs document script readiness and the encrypted dependency demo', () => {
-  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
-    const body = read(path.join(repoRoot, name));
-    assert.ok(body.includes('/demo/script-order/'), `${name}: script-order demo link`);
-    assert.ok(body.includes('async'), `${name}: async script semantics`);
-    assert.ok(body.includes('15'), `${name}: bounded load wait`);
-    assert.ok(body.includes('type="module"'), `${name}: inline module limitation`);
-    assert.doesNotMatch(body, /toc\(post\.origin/, `${name}: must not publish plaintext TOC`);
-  }
+test('the callback guide documents script ordering and links the working demo', () => {
+  wikiPair('Callbacks-and-MathJax', body => documents(body, '/demo/script-order/', 'hexo-blog-decrypt', 'async', '15', 'type="module"'));
 });
 
 test('Claude Code config is limited to CLAUDE.md and the user-facing skill', () => {
@@ -569,23 +518,21 @@ test('SonicTerm-style sidebar and both Home pages share three ordered topic grou
   });
 });
 
-test('both README entry points show real linked screenshots and put installation before the reference', () => {
-  const prefix = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/';
+test('both quick starts feature only the terminal screenshot and demo', () => {
+  const image = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp';
+  const demo = 'https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/';
   for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
     const body = read(path.join(repoRoot, name));
     const screenshots = [...body.matchAll(/\[!\[([^\]]+)\]\(([^)]+\.webp)\)\]\(([^)]+)\)/g)];
-    assert.deepEqual(screenshots.map(([, , url]) => url), ['unlock', 'wave', 'terminal'].map(s => prefix + s + '.webp'));
-    assert.deepEqual(screenshots.map(([, , , target]) => target), ['card', 'wave', 'terminal'].map(s => `https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/${s}/`));
-    assert.ok(screenshots.every(([, alt]) => alt.trim().length > 8), name);
-    for (const [, , url] of screenshots) {
-      const image = fs.readFileSync(path.join(repoRoot, 'assets/readme', path.basename(url)));
-      assert.equal(image.toString('ascii', 0, 4), 'RIFF');
-      assert.equal(image.toString('ascii', 8, 12), 'WEBP');
-    }
-    const install = body.indexOf('npm install');
-    assert.ok(install > 0 && install < body.indexOf('<details>'), name);
-    assert.ok(screenshots[0].index < install, name);
+    assert.deepEqual(screenshots.map(([, , src, href]) => [src, href]), [[image, demo]], name);
+    assert.ok(screenshots[0][1].trim().length > 8, name);
+    assert.ok(body.indexOf(demo) < screenshots[0].index && screenshots[0].index < body.indexOf('npm install'), name);
+    assert.match(body, /^theme: terminal$/m);
+    assert.ok(body.indexOf('npm install') < body.indexOf(name === 'ReadMe.md' ? '## Before you deploy' : '## 部署前检查'), name);
   }
+  const bytes = fs.readFileSync(path.join(repoRoot, 'assets/readme/terminal.webp'));
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
 });
 
 test('wiki publication describes the unpaired bilingual navigation mirror', () => {
@@ -689,11 +636,13 @@ test('release procedure retries only matching tags and documents the active demo
   });
 });
 
-test('both README entry points link every theme and explain the package and integrity boundary', () => {
-  for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
+test('both READMEs list shipped themes together and link to the reference pages', () => {
+  for (const [name, suffix] of [['ReadMe.md', ''], ['ReadMe.zh.md', '-zh-CN']]) {
     const body = read(path.join(repoRoot, name));
-    documents(body, `v${packageVersion}`, ...GALLERY, ...KDF_DEFAULTS, ...SERVED, 'IndexedDB', 'hexoBlogEncrypt.forget', POLICY);
-    assert.doesNotMatch(body, /250[ ,_]000|Native crypto only|只用原生密码学/);
+    const line = body.split('\n').find(l => l.includes('/demo/theme/default/') && l.includes('/demo/theme/xray/'));
+    assert.deepEqual([...(line || '').matchAll(/\/demo\/theme\/([a-z-]+)\//g)].map(m => m[1]), THEME_NAMES);
+    documents(body, ...GALLERY, POLICY, ...['Security-Model', 'Configuration-Reference', 'Troubleshooting'].map(p => `wiki/${p}${suffix})`));
+    assert.doesNotMatch(body, /<details>|\*\*(?:Classic|Legacy|Modern|经典|旧版|现代)[:：]|HKDF|IndexedDB|toc\(post\.origin/);
   }
 });
 
@@ -714,8 +663,53 @@ test('password guidance does not advertise encrypt.password alone as a filter tr
     assert.ok(!passwordRow.includes('encrypt.password'), 'filter requires a post password or a matching tag');
   });
   for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
-    const row = read(path.join(repoRoot, name)).split('\n').find(line => line.startsWith('| `password: { env: NAME }`'));
-    assert.ok(row?.includes('encrypt.tags[].password'));
-    assert.ok(!row.includes('`encrypt.password`'), `${name}: the environment lookup is not an encryption trigger`);
+    const body = read(path.join(repoRoot, name));
+    assert.match(body, /password: "your-own-long-passphrase"[\s\S]*?password: \{ env: POST_PASSWORD \}/);
+    assert.doesNotMatch(body, /`encrypt\.password`/);
   }
+});
+
+test('both READMEs keep a short plain deploy checklist that links the format FAQ', () => {
+  const cases = [
+    { name: 'ReadMe.md', heading: '## Before you deploy', old: 'What to know before publishing', faq: 'wiki/FAQ#what-are-format-4-and-format-5' },
+    { name: 'ReadMe.zh.md', heading: '## 部署前检查', old: '发布前须知', faq: 'wiki/FAQ-zh-CN#格式-4-和格式-5-是什么' },
+  ];
+  for (const { name, heading, old, faq } of cases) {
+    const body = read(path.join(repoRoot, name));
+    assert.ok(!body.includes(old), `${name}: unclear heading removed`);
+    const start = body.indexOf(heading);
+    assert.ok(start > 0, `${name}: ${heading}`);
+    const intro = body.slice(start).split(/\n\*\*\[/, 1)[0];
+    assert.ok(intro.trim().split('\n').length <= 20, `${name}: short`);
+    assert.match(intro, /```sh\nnpx hexo clean && npx hexo generate\n```[\s\S]*`public\/`/, `${name}: build-and-upload example`);
+    assert.match(intro, /`https:\/\/blog\.example\.com\/`[\s\S]*`http:\/\/localhost:4000\/`/, `${name}: HTTPS example`);
+    assert.ok(intro.includes('autoSave'), `${name}: shared-device setting`);
+    assert.match(intro, name === 'ReadMe.md' ? /key, not (?:the |your )?password/ : /密钥[，、]而不是密码/);
+    assert.ok(intro.includes(faq), `${name}: links the format FAQ`);
+    assert.doesNotMatch(intro, /scrypt|AES-256-GCM|HKDF|\| --- \|/, `${name}: no jargon or tables up front`);
+  }
+});
+
+test('FAQ explains format 4 and format 5 with a version table and a check command', () => {
+  wikiPair('FAQ', (body, zh) => {
+    const heading = zh ? '## 格式 4 和格式 5 是什么' : '## What are format 4 and format 5';
+    const at = body.indexOf(heading);
+    assert.ok(at > 0, heading);
+    const section = body.slice(at, body.indexOf('\n## ', at + 3));
+    assert.match(section, /v4\.0[^\n]*\| 4 \|[^\n]*\n[^\n]*v4\.2[^\n]*\| 5 \|/);
+    assert.match(section, /v3[^\n]*\n/);
+    documents(section, 'data-hbe-format', 'grep', 'hexo clean', 'v4.1.0', 'v4.2.1');
+    assert.match(section, zh ? /没有.*格式标记/ : /no numbered format marker/i);
+    assert.doesNotMatch(section, /v4\.2 and later|v4\.2 及以后|always writes the newest|总会.*最新格式/i);
+  });
+});
+
+test('demo gallery page links every theme demo and stays public', () => {
+  const md = read(path.join(repoRoot, 'demo/source/themes/index.md'));
+  assert.match(md.split('\n---\n', 1)[0], /^permalink: demo\/themes\/$/m, 'publish at the gallery URL linked from the READMEs');
+  assert.doesNotMatch(md, /^(password|encrypt):/m);
+  assert.doesNotMatch(md, /the eagle has landed/);
+  const entries = [...md.matchAll(/^\| \[`([a-z-]+)`\]\(\/hexo-blog-encrypt\/demo\/theme\/([a-z-]+)\/\)/gm)];
+  assert.deepEqual(entries.map(([, label, target]) => [label, target]), THEME_NAMES.map(n => [n, n]));
+  assert.ok(md.includes('hello'));
 });

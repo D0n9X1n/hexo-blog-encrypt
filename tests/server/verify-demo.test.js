@@ -33,6 +33,10 @@ function site(t) {
     fs.writeFileSync(file, text);
   };
   write('index.html', 'Demo');
+  const rows = renderer.listThemes().map(theme =>
+    `<tr><td><a href="/hexo-blog-encrypt/demo/theme/${theme}/">${theme}</a></td><td>Description</td></tr>`);
+  write('demo/themes/index.html', `<article class="article-entry"><table><tbody>${rows.join('')}</tbody></table></article>` +
+    '<aside><a href="/hexo-blog-encrypt/demo/theme/xray/">Recent: xray</a></aside>');
   write(css, 'style');
   write(js, 'bundle');
   for (const theme of renderer.listThemes()) {
@@ -55,7 +59,7 @@ test('Pages runs the offline verifier after the registry-backed build and before
   assert.equal(jobs.deploy.needs, 'build');
 });
 
-test('verifies all eleven prompts alongside an unrelated SRI stylesheet and PJAX script', async t => {
+test('verifies all eleven prompts and the gallery alongside an unrelated SRI stylesheet and PJAX script', async t => {
   const { root, write } = site(t);
   const style = 'body { margin: 0; }';
   write('css/style.css', style);
@@ -64,6 +68,32 @@ test('verifies all eleven prompts alongside an unrelated SRI stylesheet and PJAX
     `<link rel="stylesheet" href="/hexo-blog-encrypt/css/style.css" integrity="${sri(style)}">` +
     '<script data-pjax src="/hexo-blog-encrypt/js/script.js"></script>');
   assert.equal(await verifyDemo(root), 11);
+});
+
+for (const [label, change] of [
+  ['missing theme link', s => s.replace('<a href="/hexo-blog-encrypt/demo/theme/minimal/">minimal</a>', '')],
+  ['sidebar link masking a missing entry', s => s.replace('theme/xray/">xray</a>', 'theme/missing/">xray</a>')],
+  ['swapped labels', s => s.replace('>blink</a>', '>SWAP</a>').replace('>card</a>', '>blink</a>').replace('>SWAP</a>', '>card</a>')],
+  ['duplicate entry', s => s.replace('</tbody>', '<tr><td><a href="/hexo-blog-encrypt/demo/theme/card/">card</a></td></tr></tbody>')],
+  ['missing target', s => s.replace('href="/hexo-blog-encrypt/demo/theme/card/"', 'data-missing="card"')],
+  ['relative theme URL', s => s.replace('href="/hexo-blog-encrypt/demo/theme/card/"', 'href="../theme/card/"')],
+  ['link outside the demo', s => s.replace('/hexo-blog-encrypt/demo/theme/card/', 'https://other.invalid/demo/theme/card/')],
+]) {
+  test(`rejects invalid gallery: ${label}`, async t => {
+    const { root, write } = site(t);
+    const file = 'demo/themes/index.html';
+    const original = fs.readFileSync(path.join(root, file), 'utf8');
+    const changed = change(original);
+    assert.notEqual(changed, original, 'mutation must change fixture');
+    write(file, changed);
+    await assert.rejects(verifyDemo(root), /gallery/);
+  });
+}
+
+test('rejects a demo without the theme gallery', async t => {
+  const { root } = site(t);
+  fs.rmSync(path.join(root, 'demo/themes'), { recursive: true });
+  await assert.rejects(verifyDemo(root), /gallery/);
 });
 
 // Start each mutation from the same working site. Damage a real tag or file,

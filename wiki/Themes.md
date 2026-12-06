@@ -6,21 +6,21 @@ The plugin ships 11 password prompts. They share a decryptor, form and error han
 
 ## Gallery (live demo)
 
-Each link goes to a live demo post. Password is `hello`. The first eight names retain their classic gestures: focus the empty field, type, then move focus away to see the label stay in its filled position. Clear the field and leave it to return to the idle prompt. With reduced motion, the prompt changes state without animating.
+Each link opens a demo post. Browse the [theme gallery](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/) to see the list on the demo site. The password is `hello`. Some prompts move the label when you type; with reduced motion, their state changes without animation.
 
 | Theme | Demo |
 |---|---|
-| `default` | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) |
 | `blink`   | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) |
+| `card`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
+| `default` | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) |
 | `flip`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) |
+| `minimal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
 | `shrink`  | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) |
 | `surge`   | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) |
+| `terminal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 | `up`      | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) |
 | `wave`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) |
 | `xray`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) |
-| `minimal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
-| `card`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
-| `terminal`    | [hello → reveal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
 ## Selecting a theme
 

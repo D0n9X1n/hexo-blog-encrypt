@@ -16,9 +16,9 @@
 
 在静态 Hexo 博客上发布文章，用密码分享正文。Hexo 在构建时加密，读者在浏览器中解锁。无需注册账号，也不需要解密服务器。
 
-**[体验一篇加密文章](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/)**（演示密码：`hello`） · [入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN) · [English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md)
+**[体验一篇加密文章](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)**（演示密码：`hello`） · [入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN) · [English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md)
 
-[![左侧为 Card 主题的密码框，右侧为输入正确密码后显示的文章摘录](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/unlock.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/)
+[![Terminal 主题：深色密码框、等宽标签和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 ## 给第一篇文章加密
 
@@ -33,7 +33,7 @@ npm install --save hexo-blog-encrypt
 ```yaml
 ---
 title: 旅行手记
-theme: wave
+theme: terminal
 password: "your-own-long-passphrase"
 abstract: 这次旅行的记录。想读正文，可以向我索取密码。
 ---
@@ -51,43 +51,21 @@ password: { env: POST_PASSWORD }
 
 ## 选择喜欢的样式
 
-| [Wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [Terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
-| --- | --- |
-| [![Wave 主题：密码框获得焦点时，一道弧形下划线从右向左滑过](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/wave.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [![Terminal 主题：深色密码框搭配等宽文字和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
+将 `theme:` 设为下列任一名称即可。[体验主题展示页](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/themes/)（密码：`hello`）。
 
-可以在单篇文章或全站配置里设置 `theme:`。11 种样式使用相同的加密方式；八个经典主题保留各自获得焦点和填入密码时的交互效果。
+[blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
 
-**经典：** [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
+## 部署前检查
 
-**现代：** [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
+```sh
+npx hexo clean && npx hexo generate
+```
 
-## 发布前须知
+上传整个 `public/` 文件夹。例如，正式站点使用 `https://blog.example.com/`，本地预览可以用 `http://localhost:4000/`。普通 HTTP 网站无法解锁。
 
-插件 **v4.2.1** 写入格式 5，仍可读取格式 4 的旧文章。加密使用 scrypt 和 AES-256-GCM，不依赖其他 npm 运行时包。读者需要通过 HTTPS 或 localhost 访问。密钥缓存**默认关闭**，共享设备请保持关闭。
+共享电脑请保持 `autoSave: false`（默认值）。开启后，插件会在当前设备上保存这篇文章的解锁密钥，而不是密码。
 
-<details>
-<summary><strong>密码、密钥缓存与重新构建</strong></summary>
-
-| 文章文件头 | 作用 |
-| --- | --- |
-| `password: "your-own-long-passphrase"` | 直接使用这篇文章的私有 Markdown 源文件中填写的密码。 |
-| `password: { env: NAME }` | 从构建环境读取密码，也可用于 `encrypt.tags[].password`。变量缺失或为空时，构建会失败。 |
-| `password: ""` | 即使标签匹配加密规则，这篇文章也保持公开。 |
-
-`autoSave` 将不可导出的 CryptoKey 保存在 IndexedDB 中，不保存密码：格式 5 使用 HKDF 基础密钥，格式 4 使用 AES-GCM 密钥。升级会清除旧版保存的原始密钥，读者可能需要重新输入一次密码。同源代码仍可使用缓存的密钥。读者可点击“忘记已保存的密钥”；`window.hexoBlogEncrypt.forget(target?)` 只有在存储事务完成后才确认删除成功。
-
-`stableSalt` 和 `autoSave` 默认关闭。在 Cloudflare Pages、Vercel、Netlify 或 GitHub Actions 上，`stableSalt: true` 可让缓存跨干净构建继续生效。permalink 改变后，旧缓存失效。每次加密仍使用随机 nonce。承诺值不匹配或 AES-GCM 认证失败时，浏览器会清除缓存。
-
-</details>
-
-<details>
-<summary><strong>加密、资源完整性与主题集成</strong></summary>
-
-默认使用 `scrypt`（`N=32768, r=8, p=3`）；也可选择 `pbkdf2-sha256`（600000 次迭代）或 `pbkdf2-sha512`（220000 次迭代）。HKDF-SHA256 为每个信封分别派生加密密钥和承诺值。旧版脚本无法读取新文章：请一起部署 HTML、`css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`。SHA-384 校验针对实际输出的字节，前提是 HTML 可信。
-
-监听 `hexo-blog-decrypt` 可在解锁后重建目录或重新渲染 MathJax。不要从私密明文生成公开的目录、订阅或搜索索引。[加密文章目录指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC-zh-CN)介绍了 `hexo-encrypt-toc` skill。普通外部脚本按文档顺序加载，每个最多等待 15 秒；`async` 脚本和内联 `type="module"` 保留浏览器的原生调度。[体验脚本加载顺序](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/)。
-
-</details>
+升级后遇到旧文章无法解锁？见[格式 4 和格式 5 是什么？](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/FAQ-zh-CN#格式-4-和格式-5-是什么)。
 
 **[浏览中文 Wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Home-zh-CN)** · [配置参考](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Configuration-Reference-zh-CN) · [编写主题](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Theme-Authoring-zh-CN) · [故障排查](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Troubleshooting-zh-CN)
 

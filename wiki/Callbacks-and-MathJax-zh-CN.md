@@ -125,13 +125,9 @@ Some private text.
 
 ## 加密文章中的脚本如何运行
 
-`innerHTML = htmlString` 默认**不会**执行 `<script>` 标签——这是浏览器的安全策略。浏览器脚本的绕行方法是：
+解锁后，插件先把文章插入页面，再按文档顺序恢复其中的脚本。对于未标记 `async` 的外部脚本，会等待它加载、报错或达到 15 秒的等待上限，再继续处理下一个脚本。达到上限不会取消下载。带 `async` 的脚本独立加载；内联 `type="module"` 按浏览器自己的时机执行，不会延迟解密回调。
 
-1. 在一个临时包装元素上设置 `innerHTML` 来解析 HTML
-2. 遍历包装元素中的每个 `<script>`，创建一个具有相同属性和文本内容的新 `<script>` 元素，替换已解析但不会执行的脚本
-3. 把包装元素追加到 DOM——此时新的脚本节点会执行
-
-随后浏览器脚本派发 `hexo-blog-decrypt`。由于替换发生在派发**之前**，正文 `<script>` 中注册的监听器在事件触发时已经存在。
+例如，正文的第二个普通脚本需要第一个脚本提供的函数时，请去掉 `async` 并让提供函数的脚本排在前面。[体验脚本加载顺序](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/)（密码：`hello`）。
 
 源码：[`src/browser/dom.js`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/src/browser/dom.js)。
 

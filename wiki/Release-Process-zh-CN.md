@@ -30,7 +30,7 @@
 2. **`package.json` 的 `version`**: 应已在版本号提交中与标签一致;
    workflow 会再次校验.
 
-**演示站点验证（[#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279)）。** 演示站点依赖 npm 上发布的 `hexo-blog-encrypt@^4.2.1`。只有 `forget(root)` 返回 `true` 时，`demo/source/assets/script-order-widget.js` 中的重置按钮才会重新加载页面；它不会删除 localStorage 条目。Pages 生成站点后、上传前运行 `node scripts/verify-demo.js demo/public`。验证器使用演示密码打开全部 11 个主题提示框中的 `data-hbe-format="5"` 加密信封，并检查生成的文件（包括首页和归档），确保没有泄露演示密语。每篇文章都必须引用本站的 `css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`，两者的 SHA-384 完整性值都必须与实际生成的字节匹配。
+**演示站点验证（[#279](https://github.com/D0n9X1n/hexo-blog-encrypt/issues/279)）。** 演示站点依赖 npm 上发布的 `hexo-blog-encrypt@^4.2.1`。只有 `forget(root)` 返回 `true` 时，`demo/source/assets/script-order-widget.js` 中的重置按钮才会重新加载页面；它不会删除 localStorage 条目。Pages 生成站点后、上传前运行 `node scripts/verify-demo.js demo/public`。验证器使用演示密码打开全部 11 个主题提示框中的 `data-hbe-format="5"` 加密信封，并检查生成的文件（包括首页和归档），确保没有泄露演示密语。它还会检查公开主题列表的每一行，确认链接指向 Pages 站点路径下的同名主题。每篇文章都必须引用本站的 `css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`，两者的 SHA-384 完整性值都必须与实际生成的字节匹配。
 
 推送前运行 `npm test`, `npm pack --dry-run --json > pack.json` 和
 `node build/verify-pack.js pack.json`. 生成的 `pack.json` 和构建产物
