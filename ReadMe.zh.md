@@ -61,9 +61,16 @@ password: { env: POST_PASSWORD }
 
 **现代：** [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
-## 发布前须知
+## 部署前检查
 
-插件 **v4.2.1** 写入格式 5，仍可读取格式 4 的旧文章。加密使用 scrypt 和 AES-256-GCM，不依赖其他 npm 运行时包。读者需要通过 HTTPS 或 localhost 访问。密钥缓存**默认关闭**，共享设备请保持关闭。
+```sh
+npx hexo clean && npx hexo generate
+# 上传整个 public/（HTML + css/ + lib/），而不只是 .html 文件
+```
+
+- **使用 HTTPS。** ✅ `https://blog.example.com/` 和 `http://localhost:4000/` 可以解锁；❌ `http://blog.example.com/` 不行。
+- **默认不记住密码。** 设置 `autoSave: true` 才会记住。读者可能用公用电脑时，请保持关闭。
+- **升级插件后，** 请重新运行上面两条命令。想知道页面是哪个版本生成的？见[格式 4 和格式 5 是什么？](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/FAQ-zh-CN#格式-4-和格式-5-是什么)
 
 <details>
 <summary><strong>密码、密钥缓存与重新构建</strong></summary>
@@ -83,7 +90,7 @@ password: { env: POST_PASSWORD }
 <details>
 <summary><strong>加密、资源完整性与主题集成</strong></summary>
 
-默认使用 `scrypt`（`N=32768, r=8, p=3`）；也可选择 `pbkdf2-sha256`（600000 次迭代）或 `pbkdf2-sha512`（220000 次迭代）。HKDF-SHA256 为每个信封分别派生加密密钥和承诺值。旧版脚本无法读取新文章：请一起部署 HTML、`css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`。SHA-384 校验针对实际输出的字节，前提是 HTML 可信。
+插件 **v4.2.1** 使用 scrypt 和 AES-256-GCM 加密，不依赖其他 npm 运行时包。默认使用 `scrypt`（`N=32768, r=8, p=3`）；也可选择 `pbkdf2-sha256`（600000 次迭代）或 `pbkdf2-sha512`（220000 次迭代）。HKDF-SHA256 为每个信封分别派生加密密钥和承诺值。旧版脚本无法读取新文章：请一起部署 HTML、`css/hbe.<hex10>.css` 和 `lib/hbe.<hex10>.js`。SHA-384 校验针对实际输出的字节，前提是 HTML 可信。
 
 监听 `hexo-blog-decrypt` 可在解锁后重建目录或重新渲染 MathJax。不要从私密明文生成公开的目录、订阅或搜索索引。[加密文章目录指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC-zh-CN)介绍了 `hexo-encrypt-toc` skill。普通外部脚本按文档顺序加载，每个最多等待 15 秒；`async` 脚本和内联 `type="module"` 保留浏览器的原生调度。[体验脚本加载顺序](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/)。
 

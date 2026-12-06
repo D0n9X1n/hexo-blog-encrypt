@@ -49,6 +49,25 @@
 
 检查 service worker 是否过期、带哈希的资源是否缺失、CDN 是否改写资源。见[故障排查](Troubleshooting-zh-CN)。
 
+## 格式 4 和格式 5 是什么?
+
+“格式”是生成页面中加密数据的版本号。它由插件自动设置，你不需要在文章里填写。只有升级插件后才需要关心。
+
+| 生成页面的插件版本 | 格式 | v4.2 及以后能打开吗？ |
+| --- | --- | --- |
+| v4.0 – v4.1 | 4 | ✅ 能 |
+| v4.2 及以后 | 5 | ✅ 能 |
+| v3.x 及更早 | 无 | ❌ 不能：请重新构建 |
+
+检查一个生成的页面：
+
+```sh
+grep -o 'data-hbe-format="[0-9]*"' public/my-post/index.html
+# data-hbe-format="5"
+```
+
+重新构建总会从 Markdown 写出最新格式，所以升级后运行 `npx hexo clean && npx hexo generate`，再部署整个 `public/`。
+
 ## 为什么解密很慢?
 
 每次尝试密码都要执行 KDF。默认 `scrypt` 使用 `N=32768, r=8, p=3`。另外可选 `pbkdf2-sha256`（600000 次迭代）或 `pbkdf2-sha512`（220000 次）。请在读者的设备上实测；降低成本也会让离线猜测更容易。见[安全模型](Security-Model-zh-CN)。

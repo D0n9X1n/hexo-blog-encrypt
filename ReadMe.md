@@ -61,9 +61,16 @@ Set `theme:` per post or site-wide. All 11 prompts use the same encryption; the 
 
 **Modern:** [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
-## What to know before publishing
+## Before you deploy
 
-Package **v4.2.1** writes format 5 and can still read format 4 posts. It uses scrypt and AES-256-GCM, with no runtime npm dependencies. Readers need HTTPS or localhost. Key caching is **off by default**; leave it off on shared devices.
+```sh
+npx hexo clean && npx hexo generate
+# upload ALL of public/ (HTML + css/ + lib/), not just the .html files
+```
+
+- **Use HTTPS.** ✅ `https://blog.example.com/` and `http://localhost:4000/` unlock; ❌ `http://blog.example.com/` does not.
+- **Passwords are not remembered** unless you set `autoSave: true`. Keep it off if readers use shared computers.
+- **After upgrading the plugin,** run the two commands above again. Not sure which version built a page? See [What are format 4 and format 5?](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/FAQ#what-are-format-4-and-format-5)
 
 <details>
 <summary><strong>Passwords, saved keys and rebuilds</strong></summary>
@@ -83,7 +90,7 @@ Package **v4.2.1** writes format 5 and can still read format 4 posts. It uses sc
 <details>
 <summary><strong>Encryption, asset integrity and theme integrations</strong></summary>
 
-The default is `scrypt` (`N=32768, r=8, p=3`); alternatives are `pbkdf2-sha256` (600000 iterations) and `pbkdf2-sha512` (220000). HKDF-SHA256 separates encryption and commitment values per envelope. Older bundles cannot read new posts: deploy HTML together with `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js`. SHA-384 checks cover the emitted bytes, assuming trusted HTML.
+Package **v4.2.1** encrypts with scrypt and AES-256-GCM and has no runtime npm dependencies. The default is `scrypt` (`N=32768, r=8, p=3`); alternatives are `pbkdf2-sha256` (600000 iterations) and `pbkdf2-sha512` (220000). HKDF-SHA256 separates encryption and commitment values per envelope. Older bundles cannot read new posts: deploy HTML together with `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js`. SHA-384 checks cover the emitted bytes, assuming trusted HTML.
 
 Listen for `hexo-blog-decrypt` to rebuild a TOC or rerender MathJax. Never generate a TOC, feed or search index from private plaintext. The [encrypted TOC guide](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC) includes the `hexo-encrypt-toc` skill. Ordinary external scripts run in document order, with a 15-second wait per script; `async` scripts and inline `type="module"` keep their native scheduling. [Try the script-order demo](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/).
 

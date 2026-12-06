@@ -719,3 +719,35 @@ test('password guidance does not advertise encrypt.password alone as a filter tr
     assert.ok(!row.includes('`encrypt.password`'), `${name}: the environment lookup is not an encryption trigger`);
   }
 });
+
+test('both READMEs keep a short plain deploy checklist that links the format FAQ', () => {
+  const cases = [
+    { name: 'ReadMe.md', heading: '## Before you deploy', old: 'What to know before publishing', faq: 'wiki/FAQ#what-are-format-4-and-format-5' },
+    { name: 'ReadMe.zh.md', heading: '## 部署前检查', old: '发布前须知', faq: 'wiki/FAQ-zh-CN#格式-4-和格式-5-是什么' },
+  ];
+  for (const { name, heading, old, faq } of cases) {
+    const body = read(path.join(repoRoot, name));
+    assert.ok(!body.includes(old), `${name}: unclear heading removed`);
+    const start = body.indexOf(heading);
+    assert.ok(start > 0, `${name}: ${heading}`);
+    const intro = body.slice(start, body.indexOf('<details>', start));
+    assert.ok(intro.trim().split('\n').length <= 20, `${name}: short`);
+    assert.match(intro, /```sh\n[^`]*hexo clean[^`]*public\/[^`]*```/, `${name}: build-and-upload example`);
+    assert.match(intro, /✅ `https:\/\/[^`]+`[\s\S]*❌ `http:\/\/[^`]+`/, `${name}: HTTPS example`);
+    assert.ok(intro.includes('autoSave'), `${name}: password memory choice`);
+    assert.ok(intro.includes(faq), `${name}: links the format FAQ`);
+    assert.doesNotMatch(intro, /scrypt|AES-256-GCM|HKDF|\| --- \|/, `${name}: no jargon or tables up front`);
+  }
+});
+
+test('FAQ explains format 4 and format 5 with a version table and a check command', () => {
+  wikiPair('FAQ', (body, zh) => {
+    const heading = zh ? '## 格式 4 和格式 5 是什么' : '## What are format 4 and format 5';
+    const at = body.indexOf(heading);
+    assert.ok(at > 0, heading);
+    const section = body.slice(at, body.indexOf('\n## ', at + 3));
+    assert.match(section, /v4\.0[^\n]*\| 4 \|[^\n]*\n[^\n]*v4\.2[^\n]*\| 5 \|/);
+    assert.match(section, /v3[^\n]*\n/);
+    documents(section, 'data-hbe-format', 'grep', 'hexo clean');
+  });
+});
