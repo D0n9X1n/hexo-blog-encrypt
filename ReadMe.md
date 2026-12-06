@@ -55,46 +55,21 @@ With either option, run `npx hexo clean && npx hexo generate && npx hexo server`
 | --- | --- |
 | [![Wave’s curved underline sweeps across the focused password field](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/wave.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) | [![Terminal’s dark password prompt with a monospace label and a command-line caret](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
-Set `theme:` per post or site-wide. All 11 prompts use the same encryption; the eight classics keep their distinct focus and filled states.
+For example, set `theme: wave` at the top of a post to change the password prompt. Every theme unlocks the same way.
 
-**Classic:** [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
-
-**Modern:** [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
+[blink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) · [card](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) · [default](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) · [flip](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) · [minimal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) · [shrink](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) · [surge](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) · [terminal](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) · [up](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) · [wave](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) · [xray](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/)
 
 ## Before you deploy
 
 ```sh
 npx hexo clean && npx hexo generate
-# upload ALL of public/ (HTML + css/ + lib/), not just the .html files
 ```
 
-- **Use HTTPS.** ✅ `https://blog.example.com/` and `http://localhost:4000/` unlock; ❌ `http://blog.example.com/` does not.
-- **Passwords are not remembered** unless you set `autoSave: true`. Keep it off if readers use shared computers.
-- **After upgrading the plugin,** run the two commands above again. Not sure which version built a page? See [What are format 4 and format 5?](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/FAQ#what-are-format-4-and-format-5)
+Upload the whole `public/` folder. Use HTTPS for the live site (for example, `https://blog.example.com/`). For local previews, `http://localhost:4000/` also works. A public HTTP site cannot unlock posts.
 
-<details>
-<summary><strong>Passwords, saved keys and rebuilds</strong></summary>
+On shared computers, leave `autoSave: false` (the default). Turning it on saves this post’s unlock key, not your password, on that device.
 
-| Front matter | Effect |
-| --- | --- |
-| `password: "your-own-long-passphrase"` | Use a password directly from this post’s private Markdown source. |
-| `password: { env: NAME }` | Read the password from the build environment. Also supported in `encrypt.tags[].password`. A missing or empty variable fails the build. |
-| `password: ""` | Keep this post public even if a tag would otherwise encrypt it. |
-
-`autoSave` stores a non-extractable CryptoKey in IndexedDB, not the password: format 5 uses an HKDF base key; format 4 uses an AES-GCM key. Upgrading purges legacy raw keys, so readers may need to enter their password once. Same-origin code can still use the saved key. A reader can choose **Forget saved key**; `window.hexoBlogEncrypt.forget(target?)` confirms deletion only when the storage transaction completes.
-
-`stableSalt` and `autoSave` default to false. On Cloudflare Pages, Vercel, Netlify or GitHub Actions, `stableSalt: true` can preserve that cache across clean builds. If the permalink changes, the old entry is invalidated. Each encryption still uses a random nonce. A commitment mismatch clears the entry; if AES-GCM authentication fails, the cache is cleared too.
-
-</details>
-
-<details>
-<summary><strong>Encryption, asset integrity and theme integrations</strong></summary>
-
-Package **v4.2.1** encrypts with scrypt and AES-256-GCM and has no runtime npm dependencies. The default is `scrypt` (`N=32768, r=8, p=3`); alternatives are `pbkdf2-sha256` (600000 iterations) and `pbkdf2-sha512` (220000). HKDF-SHA256 separates encryption and commitment values per envelope. Older bundles cannot read new posts: deploy HTML together with `css/hbe.<hex10>.css` and `lib/hbe.<hex10>.js`. SHA-384 checks cover the emitted bytes, assuming trusted HTML.
-
-Listen for `hexo-blog-decrypt` to rebuild a TOC or rerender MathJax. Never generate a TOC, feed or search index from private plaintext. The [encrypted TOC guide](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Encrypted-TOC) includes the `hexo-encrypt-toc` skill. Ordinary external scripts run in document order, with a 15-second wait per script; `async` scripts and inline `type="module"` keep their native scheduling. [Try the script-order demo](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/).
-
-</details>
+Trouble opening an old post after an upgrade? See [What are format 4 and format 5?](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/FAQ#what-are-format-4-and-format-5).
 
 **[Browse the wiki](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki)** · [Configuration](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Configuration-Reference) · [Create a theme](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Theme-Authoring) · [Troubleshooting](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Troubleshooting)
 

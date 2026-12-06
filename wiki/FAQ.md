@@ -51,22 +51,22 @@ Check for a stale service worker, a missing hashed asset or a CDN rewriting the 
 
 ## What are format 4 and format 5?
 
-The “format” is the version of the encrypted data inside a built page. The plugin sets it; you never write it in a post. It only matters after an upgrade.
+The number tells the browser how the encrypted body is stored in a generated page. It is not the plugin version. The plugin chooses the format; you never set it in a post.
 
-| Plugin that built the page | Format | Opens with v4.2 and later? |
+| Plugin that built the page (examples) | Format | Can the v4.2.1 reader unlock it? |
 | --- | --- | --- |
-| v4.0 – v4.1 | 4 | ✅ Yes |
-| v4.2 and later | 5 | ✅ Yes |
-| v3.x and older | none | ❌ No: rebuild |
+| v4.0.x or v4.1.0 | 4 | Yes, with the original password |
+| v4.2.0 or v4.2.1 | 5 | Yes |
+| v3.x | No numbered format marker | No; rebuild from the original Markdown with the newer plugin |
 
-To check a built page:
+For example, look inside a generated post (substitute its actual file path):
 
 ```sh
 grep -o 'data-hbe-format="[0-9]*"' public/my-post/index.html
 # data-hbe-format="5"
 ```
 
-A rebuild always writes the newest format from your Markdown, so after an upgrade run `npx hexo clean && npx hexo generate` and deploy all of `public/`.
+That result means format 5, not a particular release: both v4.2.0 and v4.2.1 can produce it. After upgrading, run `npx hexo clean && npx hexo generate` and upload all of `public/`. A rebuild uses the installed plugin’s format; for example, v4.1.0 still writes format 4.
 
 ## Why is decrypting slow?
 

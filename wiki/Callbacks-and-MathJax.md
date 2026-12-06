@@ -125,13 +125,9 @@ Some private text.
 
 ## How scripts in encrypted posts work
 
-`innerHTML = htmlString` does **not** execute `<script>` tags by default — that's a browser security policy. The bundle works around it by:
+After unlocking, the plugin attaches the post before restoring its scripts in document order. For an external script without `async`, it waits for a load, an error, or a 15-second deadline before moving on. A timeout does not cancel the download. Scripts marked `async` load independently; inline `type="module"` scripts run on the browser’s schedule and do not delay the decrypt callback.
 
-1. Setting `innerHTML` on a temporary wrapper to parse the HTML
-2. Walking every `<script>` in the wrapper, creating a fresh `<script>` element with the same attributes + text content, and replacing the parsed-but-inert script with it
-3. Appending the wrapper to the DOM — at which point the new script nodes execute
-
-Then the bundle dispatches `hexo-blog-decrypt`. Because the swap happens **before** the dispatch, listeners registered inside the body's `<script>` are present when the event fires.
+For example, if the second script in a post needs a function from the first, put the first script above it and omit `async`. [Try the script-order demo](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/script-order/) (password: `hello`).
 
 Source: [`src/browser/dom.js`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/src/browser/dom.js).
 

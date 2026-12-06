@@ -6,21 +6,21 @@
 
 ## 主题展示 (在线演示)
 
-每个链接都指向一篇在线演示文章，密码是 `hello`。前八个主题保留了各自的经典交互：聚焦空输入框，输入密码后移开焦点，标签会保持在已填写状态的位置。清空输入框并移开焦点后，提示会恢复原状。开启减少动态效果时，提示直接切换状态，不播放动画。
+每个链接都指向一篇在线演示文章，密码是 `hello`。有些样式的标签会在输入密码时移动；开启减少动态效果后，状态会直接切换，没有动画。
 
 | 主题 | 演示 |
 |---|---|
-| `default` | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) |
 | `blink`   | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/blink/) |
+| `card`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
+| `default` | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/default/) |
 | `flip`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/flip/) |
+| `minimal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
 | `shrink`  | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/shrink/) |
 | `surge`   | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/surge/) |
+| `terminal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 | `up`      | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/up/) |
 | `wave`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/wave/) |
 | `xray`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/xray/) |
-| `minimal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/minimal/) |
-| `card`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/card/) |
-| `terminal`    | [hello → 显示](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/) |
 
 ## 选择主题
 
