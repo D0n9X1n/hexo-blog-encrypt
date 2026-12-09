@@ -18,7 +18,7 @@ Keep a post on your static Hexo blog, but share its contents only with readers w
 
 **[Try a locked post](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)** (demo password: `hello`) · [Read the guide](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started) · [简体中文](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.zh.md)
 
-[![Terminal password prompt with a monospace label and command-line caret](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
+[![A post locked behind the Terminal theme password prompt, then unlocked in the browser](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/hero.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 ## Lock your first post
 

@@ -518,21 +518,27 @@ test('SonicTerm-style sidebar and both Home pages share three ordered topic grou
   });
 });
 
-test('both quick starts feature only the terminal screenshot and demo', () => {
-  const image = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp';
+test('both quick starts feature only the hero image and terminal demo', () => {
+  const image = 'https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/hero.webp';
   const demo = 'https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/';
   for (const name of ['ReadMe.md', 'ReadMe.zh.md']) {
     const body = read(path.join(repoRoot, name));
     const screenshots = [...body.matchAll(/\[!\[([^\]]+)\]\(([^)]+\.webp)\)\]\(([^)]+)\)/g)];
     assert.deepEqual(screenshots.map(([, , src, href]) => [src, href]), [[image, demo]], name);
-    assert.ok(screenshots[0][1].trim().length > 8, name);
+    assert.match(screenshots[0][1], name === 'ReadMe.md' ? /locked.+unlocked/i : /锁定.+解锁/, name);
     assert.ok(body.indexOf(demo) < screenshots[0].index && screenshots[0].index < body.indexOf('npm install'), name);
     assert.match(body, /^theme: terminal$/m);
     assert.ok(body.indexOf('npm install') < body.indexOf(name === 'ReadMe.md' ? '## Before you deploy' : '## 部署前检查'), name);
   }
-  const bytes = fs.readFileSync(path.join(repoRoot, 'assets/readme/terminal.webp'));
+  const bytes = fs.readFileSync(path.join(repoRoot, 'assets/readme/hero.webp'));
   assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
   assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  // Extended (VP8X) WebP: alpha keeps the rounded corners clean on light and dark GitHub pages.
+  assert.equal(bytes.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(bytes[20] & 0x10, 'hero.webp has an alpha channel');
+  assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [1920, 960]);
+  assert.ok(bytes.length < 150 * 1024, `hero.webp is ${bytes.length} bytes`);
+  assert.equal(fs.existsSync(path.join(repoRoot, 'assets/readme/terminal.webp')), false);
 });
 
 test('wiki publication describes the unpaired bilingual navigation mirror', () => {
