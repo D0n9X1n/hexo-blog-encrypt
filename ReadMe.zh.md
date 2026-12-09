@@ -18,7 +18,7 @@
 
 **[体验一篇加密文章](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)**（演示密码：`hello`） · [入门指南](https://github.com/D0n9X1n/hexo-blog-encrypt/wiki/Getting-Started-zh-CN) · [English](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/ReadMe.md)
 
-[![Terminal 主题：深色密码框、等宽标签和命令行提示符](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/terminal.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
+[![文章先被 Terminal 主题的密码框锁定，输入密码后在浏览器中解锁](https://raw.githubusercontent.com/D0n9X1n/hexo-blog-encrypt/master/assets/readme/hero.webp)](https://d0n9x1n.github.io/hexo-blog-encrypt/demo/theme/terminal/)
 
 ## 给第一篇文章加密
 

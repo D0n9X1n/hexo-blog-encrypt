@@ -1,6 +1,6 @@
 # hexo-blog-encrypt
 
-Package v4.3.0 encrypts Hexo posts at build time (default scrypt + AES-256-GCM).
+Package v4.3.1 encrypts Hexo posts at build time (default scrypt + AES-256-GCM).
 It writes wire format 5; the browser reads formats 5 and 4. This file is a
 thin pointer: project details live in [`wiki/`](wiki/).
 
