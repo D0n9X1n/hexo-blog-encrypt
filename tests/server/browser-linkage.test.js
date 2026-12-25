@@ -5,8 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Like the CI lint job, use ESLint only on a runtime it supports.
-test('only the reader entry point, UI and DOM use module parsing', { skip: process.versions.node.split('.')[0] === '18' }, async () => {
+test('only the reader entry point, UI and DOM use module parsing', async () => {
   const { ESLint } = require('eslint');
   const root = path.resolve(__dirname, '../..');
   const lint = new ESLint({ cwd: root });

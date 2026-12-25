@@ -314,7 +314,7 @@ JavaScript folder.
 
 ## Appendix B: check-toc-leak.js
 
-Leak checker (Node.js 18+, no dependencies). Write this block verbatim to a
+Leak checker (Node.js 26+, no dependencies). Write this block verbatim to a
 temporary file and run it from the Hexo site root.
 
 ````js

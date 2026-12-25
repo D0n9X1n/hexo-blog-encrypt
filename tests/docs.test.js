@@ -616,7 +616,7 @@ test('getting started verifies an encrypted format 5 build and points to its ele
 });
 
 test('development documents the release tooling and independent CI matrices', () => {
-  wikiPair('Development', body => documents(body, 'release-tooling', 'scripts/test-resolve-gh-pkg-ref.sh', 'Node 18', 'node --test',
+  wikiPair('Development', body => documents(body, 'release-tooling', 'scripts/test-resolve-gh-pkg-ref.sh', 'Node 26', 'node --test',
     'Chromium', 'Firefox', 'WebKit', 'Hexo 7', 'Hexo 8', '11'));
 });
 
@@ -635,7 +635,7 @@ test('browser support describes the frame-aware scheduler without promising a ca
 
 test('release procedure retries only matching tags and documents the active demo verification gate', () => {
   wikiPair('Release-Process', body => {
-    documents(body, 'Node 24', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
+    documents(body, 'Node 26', 'npm@11.21.3', '22.14.0', '11.5.1', 'gh workflow run publish-gh-packages.yml --ref vX.Y.Z',
       '-f tag=vX.Y.Z', 'gh workflow run deploy-demo.yml --ref master', 'node scripts/verify-demo.js demo/public',
       'demo/source/assets/script-order-widget.js', '#279', ...SERVED, '11', 'data-hbe-format="5"', 'forget(root)');
     assert.doesNotMatch(body, /gh workflow run publish-gh-packages\.yml --ref master|npm@\^11/);

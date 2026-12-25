@@ -22,7 +22,7 @@
 
 ## 给第一篇文章加密
 
-在 Hexo 站点目录下安装插件（需要 Node.js 18+、Hexo 5+）：
+在 Hexo 站点目录下安装插件（需要 Node.js 26+、Hexo 5+）：
 
 ```sh
 npm install --save hexo-blog-encrypt

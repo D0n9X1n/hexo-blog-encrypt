@@ -17,7 +17,7 @@ Crypto API** 在客户端解密内容。纯 Node.js, 使用 Hexo 的 filter/gene
 | `lib/hbe.style.css` | 所有主题共用的单个样式表。 |
 | `tests/` | 基于真实 Hexo + Playwright 的 e2e 测试框架。`npm test` 运行 lint + 服务端测试 + e2e。 |
 | `wiki/` | 唯一的文档来源: 英文 `<Page>.md` 和中文 `<Page>-zh-CN.md`, 由 `publish-wiki.yml` 同步到 GitHub wiki (也就是你现在看到的)。 |
-| `.github/workflows/` | CI: `test.yml` (每次 push/PR)、`release.yml` (npm)、`publish-gh-packages.yml` (GH Packages 镜像)、`deploy-demo.yml` (Pages)。 |
+| `.github/workflows/` | CI: `test.yml` (每个 PR, 以及推送到 `master`)、`release.yml` (npm)、`publish-gh-packages.yml` (GH Packages 镜像)、`deploy-demo.yml` (Pages)。 |
 | `demo/` | 发布到 GitHub Pages 的在线演示 Hexo 站点。引用已发布的 npm 包, 而**不是** `file:..` 路径。 |
 | `ReadMe.md` / `ReadMe.zh.md` | 面向用户的英文 / 中文 README。用户可见的行为变化时**两者都必须更新**。 |
 | `scripts/` | 发布工具 (不包含在 tarball 中): `release-notes.sh` 根据已解决的 issue + commit 生成 GitHub Release notes; `release-issues.py` 收集 issue 来源。发布历史见 [GitHub Releases](https://github.com/D0n9X1n/hexo-blog-encrypt/releases); 没有 CHANGELOG 文件。 |

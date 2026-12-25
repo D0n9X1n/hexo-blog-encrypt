@@ -46,7 +46,7 @@ pass before merging or releasing.
 
 | Job | Matrix |
 | --- | --- |
-| `lint-and-server` | Node 18, 20, 22, 24, 26 with the Hexo 7 fixture, plus Node 24 with Hexo 8. Lint runs once (Node 22). Node 18 runs plain `node --test` without the coverage gate, because c8 and ESLint need Node 20.19+. |
+| `lint-and-server` | Node 26 with the Hexo 7 fixture and again with Hexo 8, each with `node --test` under the coverage gate. Lint runs once (Hexo 7). |
 | `e2e` | Chromium, Firefox and WebKit against the Hexo 7 fixture, plus Chromium against Hexo 8; two shards each. |
 | `release-tooling` | Offline tests: `python3 scripts/release-issues_tests.py` for issue provenance, `bash scripts/test-release-notes.sh` for release notes, and `bash scripts/test-resolve-gh-pkg-ref.sh` for the mirror’s tag/commit checks. |
 

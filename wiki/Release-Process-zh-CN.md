@@ -188,7 +188,7 @@ gh workflow run publish-gh-packages.yml --ref vX.Y.Z
 
 ## npm CLI 版本要求
 
-两个 registry 的发布任务均使用 **Node 24**，并显式安装固定版本 `npm@11.21.3`。npm 可信发布的最低要求是 Node **22.14.0** 和 npm **11.5.1**；它们是发布工具的下限，不是插件对读者站点的要求。不要使用随 Node 附带的任意 npm 或浮动的主版本范围。
+两个 registry 的发布任务均使用 **Node 26**，并显式安装固定版本 `npm@11.21.3`。npm 可信发布的最低要求是 Node **22.14.0** 和 npm **11.5.1**；它们是发布工具的下限，不是插件对读者站点的要求。不要使用随 Node 附带的任意 npm 或浮动的主版本范围。
 
 ## 为什么在 GitHub Packages 上使用带 scope 的包名?
 

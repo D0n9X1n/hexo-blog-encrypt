@@ -66,7 +66,7 @@ Format 5 records the KDF and costs in the header. `data-kdf-iterations` must mat
 
 ## Symptom: Build error mentioning DataCloneError
 
-You're on Node ≥ 18 and `structuredClone` is rejecting an unclonable value (typically a function). Most common cause: a Hexo theme or another plugin attached a function to a known config key (e.g. `password` as a callback).
+You're on Node ≥ 26 and `structuredClone` is rejecting an unclonable value (typically a function). Most common cause: a Hexo theme or another plugin attached a function to a known config key (e.g. `password` as a callback).
 
 **Fix:** ensure the conflicting key is a plain value (string, number, boolean, plain object, plain array). The plugin only deep-merges the [allow-listed config keys](Configuration-Reference#resolution-rules-in-detail) — anything else doesn't go through `structuredClone`.
 

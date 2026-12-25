@@ -1,39 +1,33 @@
 name: Tests
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  # Server tests on every supported Node line (engines.node >=18).
-  #   - lint and repo-wide checks run once, on the `primary` entry.
-  #   - coverage (c8 12) needs Node ^20.19 || ^22.12 || >=23; ESLint 10 needs
-  #     ^20.19 || ^22.13 || >=24. Node 18 runs the same tests with plain
-  #     `node --test`, no coverage gate.
-  #   - The fixture site uses Hexo 7 by default; one entry uses Hexo 8
-  #     (Hexo 8 needs Node >=20.19).
+  # Server tests on Node 26, the only supported Node (engines.node >=26), with
+  # each supported Hexo fixture. Lint and repo-wide checks run once, on the
+  # `primary` entry.
   lint-and-server:
-    name: server (node ${{ matrix.node }}, hexo ${{ matrix.hexo }})
+    name: server (hexo ${{ matrix.hexo }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node: ['18', '20', '22', '24', '26']
-        hexo: ['7']
+        hexo: ['7', '8']
         include:
-          - node: '18'
-            legacy: true
-          - node: '22'
+          - hexo: '7'
             primary: true
-          - node: '24'
-            hexo: '8'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 26
           cache: npm
 
       - name: Install root dependencies
@@ -53,14 +47,7 @@ jobs:
         run: npm run lint
 
       - name: Server tests (with 100% coverage gate)
-        if: ${{ !matrix.legacy }}
         run: npm run test:server
-
-      - name: Server tests (no coverage; c8 does not support this Node)
-        if: matrix.legacy
-        run: |
-          npm run build
-          node --test tests/server/*.test.js tests/*.test.js
 
       - name: Check wiki pages
         if: matrix.primary
@@ -121,7 +108,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
 
       - name: Install root dependencies
