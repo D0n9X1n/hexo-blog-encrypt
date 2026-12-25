@@ -3,12 +3,11 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createHash, webcrypto } = require('node:crypto');
+const { createHash } = require('node:crypto');
 const { JSDOM } = require('jsdom'); // Locked via hexo-renderer-marked; scripts and resource loading stay disabled.
 const { parseWire } = require('../src/browser/wire');
 const { tryDecryptWithPassword } = require('../src/browser/crypto');
 
-globalThis.crypto ||= webcrypto; // Node 18
 const prefix = '/hexo-blog-encrypt/';
 const origin = 'https://d0n9x1n.github.io';
 const secret = 'the eagle has landed';

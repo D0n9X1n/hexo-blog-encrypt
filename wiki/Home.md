@@ -21,7 +21,7 @@
 | **Tag-based encryption** | Define a `{name, password}` registry in `_config.yml`; matching post tags get encrypted with the registry password. |
 | **Decryption callback** | `window.addEventListener('hexo-blog-decrypt', fn)` — re-init MathJax / hljs / TOC / etc. after the post reveals. |
 | **Claude Code skill** | [`hexo-encrypt-toc`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/skills/hexo-encrypt-toc/SKILL.md) lets Claude Code fix any theme's table of contents for encrypted posts without leaking headings. See [Encrypted TOC](Encrypted-TOC). |
-| **Tested** | Playwright exercises all 11 themes on Chromium, Firefox and WebKit with Hexo 7, and on Chromium with Hexo 8. The server suite has a 100% coverage gate (plain tests on Node 18). |
+| **Tested** | Playwright exercises all 11 themes on Chromium, Firefox and WebKit with Hexo 7, and on Chromium with Hexo 8. The server suite has a 100% coverage gate. |
 
 ---
 

@@ -66,7 +66,7 @@ password: 'hello'
 
 ## 症状: 构建报错提到 DataCloneError
 
-你使用的是 Node ≥ 18, `structuredClone` 拒绝了一个无法克隆的值 (通常是函数). 最常见的原因: 某个 Hexo 主题或其它插件把函数挂到了已知的配置键上 (例如把 `password` 作为回调).
+你使用的是 Node ≥ 26, `structuredClone` 拒绝了一个无法克隆的值 (通常是函数). 最常见的原因: 某个 Hexo 主题或其它插件把函数挂到了已知的配置键上 (例如把 `password` 作为回调).
 
 **解决:** 确保冲突的键是普通值 (string, number, boolean, 普通对象, 普通数组). 插件只会对 [允许列表中的配置键](Configuration-Reference-zh-CN#解析规则详解) 做深度合并, 其它字段都不会经过 `structuredClone`.
 

@@ -197,7 +197,7 @@ No setup. The workflow uses the auto-provided `GITHUB_TOKEN` with
 
 ## npm CLI version requirement
 
-Both registry publish jobs use **Node 24** and install exactly `npm@11.21.3`. The trusted-publishing floors are Node **22.14.0** and npm **11.5.1**; these are publishing requirements, not runtime requirements for a Hexo site. Do not rely on the bundled CLI or a floating major range.
+Both registry publish jobs use **Node 26** and install exactly `npm@11.21.3`. The trusted-publishing floors are Node **22.14.0** and npm **11.5.1**; these are publishing requirements, not runtime requirements for a Hexo site. Do not rely on the bundled CLI or a floating major range.
 
 ## Why scoped name on GitHub Packages?
 

@@ -22,7 +22,7 @@ Keep a post on your static Hexo blog, but share its contents only with readers w
 
 ## Lock your first post
 
-From your Hexo site directory (Node.js 18+, Hexo 5+):
+From your Hexo site directory (Node.js 26+, Hexo 5+):
 
 ```sh
 npm install --save hexo-blog-encrypt

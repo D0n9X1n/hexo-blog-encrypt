@@ -12,7 +12,7 @@ npm install --save hexo-blog-encrypt
 yarn add hexo-blog-encrypt
 ```
 
-The plugin requires **Node.js ≥ 18** (uses `crypto.webcrypto` and `structuredClone`). Hexo ≥ 5 is supported (tested with Hexo 7 and 8).
+The plugin requires **Node.js ≥ 26** (uses `crypto.webcrypto` and `structuredClone`). Hexo ≥ 5 is supported (tested with Hexo 7 and 8).
 
 > 💡 **Provenance attestation.** Every release since v4.0.0 is published
 > to npmjs with a signed [provenance](https://docs.npmjs.com/generating-provenance-statements)

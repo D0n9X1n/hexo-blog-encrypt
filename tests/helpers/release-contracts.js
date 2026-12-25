@@ -119,7 +119,7 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
           continue;
         }
         const setup = steps.findIndex(s => s.uses?.startsWith('actions/setup-node@'));
-        assert.equal(String(steps[setup].with['node-version']), '24', name);
+        assert.equal(String(steps[setup].with['node-version']), '26', name);
         const install = steps.findIndex(s => /npm (?:ci\b|install (?!-g))/.test(s.run));
         assert.ok(setup < upgrade && upgrade < check && check < install, name);
         assert.equal(steps[upgrade].run, 'npm install -g npm@11.21.3');
@@ -128,7 +128,7 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
       }
     }
     const cache = workflow('release.yml').jobs.publish.steps.find(s => s.uses?.startsWith('actions/cache@'));
-    for (const key of ['key', 'restore-keys']) assert.ok(cache.with[key].includes('node24-'));
+    for (const key of ['key', 'restore-keys']) assert.ok(cache.with[key].includes('node26-'));
   });
 
   const mirrorJob = () => workflow('publish-gh-packages.yml').jobs.publish;
@@ -238,7 +238,10 @@ function registerReleaseContracts({ test, assert, fs, path, repoRoot, read, load
   test('CI matrix values and demo freshness cross the shell boundary via quoted environment variables', () => {
     const jobs = workflow('test.yml').jobs;
     const server = jobs['lint-and-server'];
-    assert.deepEqual(server.strategy.matrix.node, ['18', '20', '22', '24', '26']);
+    assert.deepEqual(server.strategy.matrix, { hexo: ['7', '8'], include: [{ hexo: '7', primary: true }] });
+    for (const { steps } of [server, jobs.e2e]) {
+      assert.equal(String(steps.find(s => s.uses?.startsWith('actions/setup-node@')).with['node-version']), '26');
+    }
     assert.deepEqual(jobs.e2e.strategy.matrix.browser, ['chromium', 'firefox', 'webkit']);
     for (const { steps } of [server, jobs.e2e]) {
       const fixture = steps.find(s => s.run?.includes('npm pkg set'));

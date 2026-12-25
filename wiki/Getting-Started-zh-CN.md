@@ -12,7 +12,7 @@ npm install --save hexo-blog-encrypt
 yarn add hexo-blog-encrypt
 ```
 
-插件需要 **Node.js ≥ 18**（使用 `crypto.webcrypto` 和 `structuredClone`）。支持 Hexo ≥ 5（已在 Hexo 7 和 8 上验证）。
+插件需要 **Node.js ≥ 26**（使用 `crypto.webcrypto` 和 `structuredClone`）。支持 Hexo ≥ 5（已在 Hexo 7 和 8 上验证）。
 
 > 💡 **来源证明（provenance）。** 自 v4.0.0 起，每个版本都会带着签名的
 > [provenance](https://docs.npmjs.com/generating-provenance-statements)

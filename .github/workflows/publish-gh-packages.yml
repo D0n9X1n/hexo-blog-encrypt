@@ -98,10 +98,10 @@ jobs:
           version="$(bash scripts/resolve-gh-pkg-ref.sh)"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js 24 (GitHub Packages registry, scope @d0n9x1n)
+      - name: Setup Node.js 26 (GitHub Packages registry, scope @d0n9x1n)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           registry-url: 'https://npm.pkg.github.com'
           scope: '@d0n9x1n'
 

@@ -21,7 +21,7 @@
 | **按标签加密** | 在 `_config.yml` 中定义 `{name, password}` 列表; 带有匹配标签的文章会用列表中的密码加密. |
 | **解密回调** | `window.addEventListener('hexo-blog-decrypt', fn)`: 文章显示后重新初始化 MathJax / hljs / 目录 (TOC) 等. |
 | **Claude Code skill** | [`hexo-encrypt-toc`](https://github.com/D0n9X1n/hexo-blog-encrypt/blob/master/skills/hexo-encrypt-toc/SKILL.md) 让 Claude Code 为任意主题修复加密文章的目录, 且不泄露标题. 见[加密文章目录](Encrypted-TOC-zh-CN). |
-| **完整测试** | Playwright 在 Hexo 7 上用 Chromium、Firefox 和 WebKit 测试全部 11 个主题，在 Hexo 8 上用 Chromium 测试。服务端覆盖率门槛为 100%（Node 18 只运行普通测试）。 |
+| **完整测试** | Playwright 在 Hexo 7 上用 Chromium、Firefox 和 WebKit 测试全部 11 个主题，在 Hexo 8 上用 Chromium 测试。服务端覆盖率门槛为 100%。 |
 
 ---
 

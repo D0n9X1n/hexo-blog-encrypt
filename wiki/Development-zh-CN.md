@@ -44,7 +44,7 @@ CI 会拒绝回归; 先在本地运行能在几秒内发现问题.
 
 | 任务 | 矩阵 |
 | --- | --- |
-| `lint-and-server` | Node 18, 20, 22, 24, 26 搭配 Hexo 7 fixture, 外加 Node 24 搭配 Hexo 8. Lint 只运行一次 (Node 22). Node 18 运行不带覆盖率门禁的普通 `node --test`, 因为 c8 和 ESLint 需要 Node 20.19+. |
+| `lint-and-server` | Node 26 分别搭配 Hexo 7 和 Hexo 8 fixture, 每次都在覆盖率门禁下运行 `node --test`. Lint 只运行一次 (Hexo 7). |
 | `e2e` | Chromium, Firefox 和 WebKit 针对 Hexo 7 fixture, 外加 Chromium 针对 Hexo 8; 每个各分两个分片. |
 | `release-tooling` | 离线运行 `python3 scripts/release-issues_tests.py`、`bash scripts/test-release-notes.sh` 和 `bash scripts/test-resolve-gh-pkg-ref.sh`，分别检查 issue 来源、发布说明和镜像发布的标签/提交校验。 |
 
